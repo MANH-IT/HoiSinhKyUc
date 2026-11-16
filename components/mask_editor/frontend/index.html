@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <style>
+        body {
+            margin: 0;
+            font-family: system-ui, sans-serif;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar label {
+            font-size: 12px;
+        }
+
+        canvas {
+            border: 1px solid #ccc;
+            cursor: crosshair;
+            max-width: 100%;
+            height: auto;
+            touch-action: none;
+        }
+
+        .wrap {
+            position: relative;
+            display: inline-block;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/streamlit-component-lib@1.4.0/dist/component-lib.js"></script>
+</head>
+
+<body>
+    <div class="toolbar">
+        <label>Chế độ:
+            <select id="mode">
+                <option value="draw">Vẽ thêm</option>
+                <option value="erase">Xóa</option>
+            </select>
+        </label>
+        <label>Nét vẽ: <input id="brush" type="range" min="1" max="40" value="8"></label>
+        <span id="brushValue">8</span>
+        <button id="clear">Quay về mask tự động</button>
+        <button id="send">Gửi mask</button>
+        <label><input type="checkbox" id="showMask" checked> Hiện mask</label>
+    </div>
+    <div class="wrap">
+        <canvas id="base"></canvas>
+        <canvas id="overlay" style="position:absolute;left:0;top:0;"></canvas>
+    </div>
+    <script>
+        const Streamlit = window.Streamlit;
+        let baseImg = new Image();
+        let autoMaskImg = new Image();
+        let currentMaskCanvas = document.createElement('canvas');
+        let drawing = false;
+        let last = null;
+        let dirty = false;
+
+        function render() {
+            const base = document.getElementById('base');
+            const overlay = document.getElementById('overlay');
+            const ctx = base.getContext('2d');
+            ctx.clearRect(0, 0, base.width, base.height);
+            ctx.drawImage(baseImg, 0, 0);
+            const octx = overlay.getContext('2d');
+            octx.clearRect(0, 0, overlay.width, overlay.height);
+            if (document.getElementById('showMask').checked) {
+                octx.globalAlpha = 0.45;
+                octx.drawImage(currentMaskCanvas, 0, 0);
+                octx.globalAlpha = 1.0;
+            }
+        }
+
+        function resizeCanvases(w, h) {
+            const base = document.getElementById('base');
+            const overlay = document.getElementById('overlay');
+            base.width = w;
+            base.height = h;
+            overlay.width = w;
+            overlay.height = h;
+            currentMaskCanvas.width = w;
+            currentMaskCanvas.height = h;
+        }
+
+        function loadImages(args) {
+            baseImg.onload = () => {
+                if (args.mask) {
+                    autoMaskImg.onload = () => {
+                        resizeCanvases(baseImg.width, baseImg.height);
+                        const cctx = currentMaskCanvas.getContext('2d');
+                        cctx.clearRect(0, 0, currentMaskCanvas.width, currentMaskCanvas.height);
+                        cctx.drawImage(autoMaskImg, 0, 0);
+                        render();
+                        Streamlit.setFrameHeight();
+                    };
+                    autoMaskImg.src = args.mask;
+                } else {
+                    resizeCanvases(baseImg.width, baseImg.height);
+                    const cctx = currentMaskCanvas.getContext('2d');
+                    cctx.clearRect(0, 0, currentMaskCanvas.width, currentMaskCanvas.height);
+                    render();
+                    Streamlit.setFrameHeight();
+                }
+            };
+            baseImg.src = args.image;
+        }
+
+        function getScale() {
+            const base = document.getElementById('base');
+            const rect = base.getBoundingClientRect();
+            return {
+                sx: base.width / rect.width,
+                sy: base.height / rect.height,
+                rect
+            };
+        }
+
+        function drawStroke(x, y) {
+            const mode = document.getElementById('mode').value;
+            const r = parseInt(document.getElementById('brush').value, 10);
+            const cctx = currentMaskCanvas.getContext('2d');
+            cctx.globalCompositeOperation = mode === 'erase' ? 'destination-out' : 'source-over';
+            cctx.fillStyle = 'white';
+            cctx.beginPath();
+            cctx.arc(x, y, r, 0, Math.PI * 2);
+            cctx.fill();
+            cctx.globalCompositeOperation = 'source-over';
+            render();
+        }
+
+        function pointerToImage(e) {
+            const {
+                sx,
+                sy,
+                rect
+            } = getScale();
+            return {
+                x: (e.clientX - rect.left) * sx,
+                y: (e.clientY - rect.top) * sy
+            };
+        }
+
+        function sendMask() {
+            currentMaskCanvas.toBlob((blob) => {
+                const reader = new FileReader();
+                reader.onload = () => Streamlit.setComponentValue({
+                    mask: reader.result
+                });
+                reader.readAsDataURL(blob);
+            }, 'image/png');
+        }
+
+        window.addEventListener('load', () => {
+            document.getElementById('brush').addEventListener('input', (e) => {
+                document.getElementById('brushValue').textContent = e.target.value;
+            });
+            document.getElementById('clear').addEventListener('click', () => {
+                const cctx = currentMaskCanvas.getContext('2d');
+                cctx.clearRect(0, 0, currentMaskCanvas.width, currentMaskCanvas.height);
+                if (autoMaskImg.complete && autoMaskImg.src) {
+                    cctx.drawImage(autoMaskImg, 0, 0);
+                }
+                render();
+                sendMask();
+            });
+            document.getElementById('send').addEventListener('click', sendMask);
+            document.getElementById('showMask').addEventListener('change', render);
+
+            const overlay = document.getElementById('overlay');
+            overlay.addEventListener('mousedown', (e) => {
+                drawing = true;
+                dirty = true;
+                const p = pointerToImage(e);
+                last = p;
+                drawStroke(p.x, p.y);
+            });
+            overlay.addEventListener('mousemove', (e) => {
+                if (!drawing) return;
+                const p = pointerToImage(e);
+                if (last) {
+                    const dx = p.x - last.x;
+                    const dy = p.y - last.y;
+                    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy)));
+                    for (let i = 1; i <= steps; i++) {
+                        drawStroke(last.x + dx * i / steps, last.y + dy * i / steps);
+                    }
+                }
+                last = p;
+            });
+            window.addEventListener('mouseup', () => {
+                if (drawing) {
+                    drawing = false;
+                    last = null;
+                    if (dirty) {
+                        sendMask();
+                        dirty = false;
+                    }
+                }
+            });
+        });
+
+        Streamlit.events.addEventListener(Streamlit.RENDER_EVENT, (e) => {
+            loadImages(e.detail.args);
+        });
+        Streamlit.setComponentReady();
+        Streamlit.setFrameHeight(420);
+    </script>
+</body>
+
+</html>

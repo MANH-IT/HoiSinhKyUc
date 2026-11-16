@@ -18,6 +18,11 @@ MODELS = {
         "https://github.com/xinntao/Real-ESRGAN/releases/download/"
         "v0.1.0/RealESRGAN_x4plus.pth",
     ),
+    "codeformer": (
+        "codeformer.pth",
+        "https://github.com/sczhou/CodeFormer/releases/download/"
+        "v0.1.0/codeformer.pth",
+    ),
 }
 
 COLORIZATION_MODELS = [
@@ -90,6 +95,11 @@ def build_parser():
         help="Tai model to mau Caffe",
     )
     parser.add_argument(
+        "--codeformer",
+        action="store_true",
+        help="Tai CodeFormer",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Tai lai du file da ton tai",
@@ -109,6 +119,8 @@ def main(argv=None):
             selected.append("realesrgan")
         if args.colorization:
             selected.append("colorization")
+        if args.codeformer:
+            selected.append("codeformer")
         if not selected:
             selected = list(MODELS) + ["colorization"]
 
