@@ -31,7 +31,7 @@ class PreprocessingTests(unittest.TestCase):
         )
 
     def test_denoise_preserves_shape(self):
-        for method in ("none", "median", "nlm"):
+        for method in ("none", "median", "nlm", "bilateral"):
             result = denoise(self.image, method=method, strength=3)
             self.assertEqual(result.shape, self.image.shape)
             self.assertEqual(result.dtype, np.uint8)
@@ -41,6 +41,12 @@ class PreprocessingTests(unittest.TestCase):
         adjusted = adjust_gamma(contrast, gamma=0.8)
         self.assertEqual(adjusted.shape, self.image.shape)
         self.assertEqual(adjusted.dtype, np.uint8)
+
+    def test_gamma_direction(self):
+        darker = adjust_gamma(self.image, gamma=0.8)
+        brighter = adjust_gamma(self.image, gamma=1.2)
+        self.assertLess(darker.mean(), self.image.mean())
+        self.assertGreater(brighter.mean(), self.image.mean())
 
     def test_preprocess_pipeline(self):
         result = preprocess(
@@ -57,6 +63,29 @@ class PreprocessingTests(unittest.TestCase):
         sharpened = unsharp_mask(upscaled, amount=0.5)
         self.assertEqual(upscaled.shape[:2], (96, 128))
         self.assertEqual(sharpened.shape, upscaled.shape)
+
+    def test_manual_backend_matches_opencv(self):
+        ours = denoise(self.image, method="median", strength=3, implementation="manual")
+        ref = denoise(self.image, method="median", strength=3)
+        self.assertLessEqual(
+            np.abs(ours.astype(int) - ref.astype(int)).max(), 1
+        )
+
+        manual = enhance_contrast(self.image, clip_limit=2.0, implementation="manual")
+        opencv = enhance_contrast(self.image, clip_limit=2.0)
+        self.assertEqual(manual.shape, opencv.shape)
+        self.assertEqual(manual.dtype, np.uint8)
+
+    def test_preprocess_manual_backend(self):
+        result = preprocess(
+            self.image,
+            denoise_method="median",
+            clahe_clip=2.0,
+            gamma=1.0,
+            implementation="manual",
+        )
+        self.assertEqual(result.shape, self.image.shape)
+        self.assertEqual(result.dtype, np.uint8)
 
     def test_inpaint_with_mask(self):
         mask = np.zeros(self.image.shape[:2], dtype=np.uint8)

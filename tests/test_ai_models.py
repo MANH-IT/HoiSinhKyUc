@@ -10,6 +10,7 @@ except ImportError:
 if cv2 is not None:
     from src.ai_models import (
         CaffeColorizer,
+        CodeFormerRestorer,
         FaceRestorer,
         ModelUnavailable,
         RealESRGANUpscaler,
@@ -30,6 +31,11 @@ class AIModelTests(unittest.TestCase):
         upscaler = RealESRGANUpscaler("/tmp/khong_ton_tai_realesrgan.pth")
         with self.assertRaises(ModelUnavailable):
             upscaler.upscale(self.image)
+
+    def test_missing_codeformer_model_raises(self):
+        restorer = CodeFormerRestorer("/tmp/khong_ton_tai_codeformer.pth")
+        with self.assertRaises(ModelUnavailable):
+            restorer.restore(self.image)
 
     def test_missing_colorization_model_raises(self):
         colorizer = CaffeColorizer(
