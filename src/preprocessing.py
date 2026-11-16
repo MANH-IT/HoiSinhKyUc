@@ -1,17 +1,21 @@
 import cv2
 import numpy as np
 
+from src import dip
+
 
 def _odd(value):
     value = max(1, int(value))
     return value if value % 2 == 1 else value + 1
 
 
-def denoise(image, method="median", strength=3):
+def denoise(image, method="median", strength=3, implementation="opencv"):
     if method == "none":
         return image.copy()
 
     if method == "median":
+        if implementation == "manual":
+            return dip.median_filter(image, _odd(strength))
         return cv2.medianBlur(image, _odd(strength))
 
     if method == "nlm":
@@ -20,12 +24,30 @@ def denoise(image, method="median", strength=3):
             return cv2.fastNlMeansDenoising(image, None, h, 7, 21)
         return cv2.fastNlMeansDenoisingColored(image, None, h, h, 7, 21)
 
+    if method == "bilateral":
+        diameter = max(3, _odd(int(strength) * 2 + 1))
+        sigma = float(max(5, int(strength) * 12))
+        return cv2.bilateralFilter(
+            image,
+            diameter,
+            sigma,
+            sigma,
+        )
+
     raise ValueError(f"Bo loc khong ho tro: {method}")
 
 
-def enhance_contrast(image, clip_limit=2.0, tile_grid_size=(8, 8)):
+def enhance_contrast(
+    image,
+    clip_limit=2.0,
+    tile_grid_size=(8, 8),
+    implementation="opencv",
+):
     if clip_limit <= 0:
         return image.copy()
+
+    if implementation == "manual":
+        return dip.clahe(image, clip_limit=clip_limit, tile_grid=tile_grid_size)
 
     clahe = cv2.createCLAHE(
         clipLimit=float(clip_limit),
@@ -56,12 +78,36 @@ def adjust_gamma(image, gamma=1.0):
     return cv2.LUT(image, table)
 
 
-def unsharp_mask(image, amount=0.0, radius=3.0):
+def unsharp_mask(image, amount=0.0, radius=3.0, threshold=0.0):
     if amount <= 0:
         return image.copy()
 
     blurred = cv2.GaussianBlur(image, (0, 0), sigmaX=float(radius))
-    return cv2.addWeighted(image, 1.0 + amount, blurred, -amount, 0)
+    sharpened = cv2.addWeighted(
+        image,
+        1.0 + amount,
+        blurred,
+        -amount,
+        0,
+    )
+
+    if threshold <= 0:
+        return sharpened
+
+    difference = cv2.absdiff(image, blurred)
+    if difference.ndim == 3:
+        difference = difference.max(axis=2)
+
+    mask = (difference > float(threshold)).astype(np.float32)
+    mask = cv2.GaussianBlur(mask, (0, 0), sigmaX=1.0)
+    if image.ndim == 3:
+        mask = mask[:, :, None]
+
+    blended = (
+        sharpened.astype(np.float32) * mask
+        + image.astype(np.float32) * (1.0 - mask)
+    )
+    return np.clip(blended, 0, 255).astype(np.uint8)
 
 
 def upscale_lanczos(image, scale=2):
@@ -86,8 +132,18 @@ def preprocess(
     denoise_strength=3,
     clahe_clip=2.0,
     gamma=1.0,
+    implementation="opencv",
 ):
-    result = denoise(image, method=denoise_method, strength=denoise_strength)
-    result = enhance_contrast(result, clip_limit=clahe_clip)
+    result = denoise(
+        image,
+        method=denoise_method,
+        strength=denoise_strength,
+        implementation=implementation,
+    )
+    result = enhance_contrast(
+        result,
+        clip_limit=clahe_clip,
+        implementation=implementation,
+    )
     result = adjust_gamma(result, gamma=gamma)
     return result

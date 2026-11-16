@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {
+      "name": "Ao quan phuc mau olive",
+      "mask": "data/input/ao_mask.png",
+      "target_color": [45, 90, 80],
+      "strength": 0.6
+    },
+    {
+      "name": "Phu hieu vang dong",
+      "mask": "data/input/phu_hieu_mask.png",
+      "target_color": [22, 180, 200],
+      "strength": 0.7
+    },
+    {
+      "name": "Can bang tong the",
+      "mask": null,
+      "hue_shift": 0,
+      "saturation": 1.05,
+      "value": 1.0
+    }
+  ]
+}

@@ -49,6 +49,107 @@ class FaceRestorer:
         return restored
 
 
+class CodeFormerRestorer:
+    """Phuc hoi khuon mat bang CodeFormer (thay the tuy chon cho GFPGAN)."""
+
+    def __init__(self, model_path, upscale=1, device=None):
+        self.model_path = Path(model_path)
+        self.upscale = int(upscale)
+        self.device = device
+
+    def _load_codeformer_class(self):
+        candidates = (
+            ("codeformer.models.codeformer", "CodeFormer"),
+            ("codeformer", "CodeFormer"),
+        )
+        for module_name, attr in candidates:
+            try:
+                module = __import__(module_name, fromlist=[attr])
+            except ImportError:
+                continue
+            cls = getattr(module, attr, None)
+            if cls is not None:
+                return cls
+        return None
+
+    def restore(self, image_bgr, fidelity_weight=0.7):
+        if not self.model_path.exists():
+            raise ModelUnavailable(
+                f"Khong tim thay model CodeFormer: {self.model_path}"
+            )
+
+        codeformer_cls = self._load_codeformer_class()
+        if codeformer_cls is None:
+            raise ModelUnavailable(
+                "Chua cai CodeFormer. Cai tu source: "
+                "https://github.com/sczhou/CodeFormer"
+            )
+
+        try:
+            import torch
+        except ImportError as exc:
+            raise ModelUnavailable(
+                "Chua cai PyTorch. Chay: pip install -r requirements-ai.txt"
+            ) from exc
+
+        device = self.device
+        if device is None:
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+
+        try:
+            # Tai model.
+            net = codeformer_cls(
+                dim_embd=512,
+                codebook_size=1024,
+                n_head=8,
+                n_layers=9,
+                connect_list=["32", "64", "128", "256"],
+            )
+            checkpoint = torch.load(
+                str(self.model_path),
+                map_location="cpu",
+            )
+            state_dict = checkpoint.get("params_ema", checkpoint)
+            net.load_state_dict(state_dict, strict=False)
+            net.to(device).eval()
+
+            # Tien xu ly anh.
+            from basicsr.utils import img2tensor, tensor2img
+
+            img = image_bgr.copy()
+            tensor = img2tensor(img / 255.0, bgr2rgb=True, float32=True)
+            tensor = (tensor - 0.5) / 0.5
+
+            with torch.no_grad():
+                output = net(
+                    tensor.unsqueeze(0).to(device),
+                    w=float(fidelity_weight),
+                    adain=True,
+                )
+                if isinstance(output, (tuple, list)):
+                    output = output[0]
+            restored = tensor2img(
+                output,
+                rgb2bgr=True,
+                min_max=(-1, 1),
+            )
+            restored = np.clip(restored, 0, 255).astype(np.uint8)
+
+            if self.upscale > 1 and self.upscale != 1:
+                restored = cv2.resize(
+                    restored,
+                    None,
+                    fx=self.upscale,
+                    fy=self.upscale,
+                    interpolation=cv2.INTER_LANCZOS4,
+                )
+            return restored
+        except Exception as exc:
+            raise ModelUnavailable(
+                f"Loi khi chay CodeFormer: {exc}"
+            ) from exc
+
+
 class RealESRGANUpscaler:
     def __init__(self, model_path, scale=4, tile=0, half=False):
         self.model_path = Path(model_path)
