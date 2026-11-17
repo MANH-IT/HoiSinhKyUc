@@ -22,9 +22,14 @@ Phục chế, tô màu và tái tạo chân dung liệt sĩ / chiến sĩ đã m
 - [Tech stack](#tech-stack)
 - [Pipeline 5 bước](#pipeline-5-bước)
 - [Cấu trúc dự án](#cấu-trúc-dự-án)
+- [Thuật toán DIP tự cài](#thuật-toán-dip-tự-cài)
+- [Đánh giá khoa học](#đánh-giá-khoa-học)
 - [Chạy nhanh trên Windows](#chạy-nhanh-trên-windows)
 - [Cài đặt cơ bản](#cài-đặt-cơ-bản)
 - [Chạy CLI](#chạy-cli)
+- [Quy tắc màu theo vùng](#quy-tắc-màu-theo-vùng)
+- [Xử lý hàng loạt & xuất in ấn](#xử-lý-hàng-loạt--xuất-in-ấn)
+- [Kiểm duyệt & metadata](#kiểm-duyệt--metadata)
 - [Chạy giao diện Streamlit](#chạy-giao-diện-streamlit)
 - [Cài đặt AI](#cài-đặt-ai-tùy-chọn)
 - [Tham số khuyến nghị](#tham-số-khuyến-nghị)
@@ -34,6 +39,7 @@ Phục chế, tô màu và tái tạo chân dung liệt sĩ / chiến sĩ đã m
 - [Hướng phát triển](#hướng-phát-triển)
 - [Định hướng xã hội](#định-hướng-xã-hội)
 - [Tác giả](#tác-giả)
+- [Lời cảm ơn](#lời-cảm-ơn)
 
 ## Trạng thái hiện tại
 
@@ -44,11 +50,21 @@ Pipeline đã chạy end-to-end trên CPU với đầy đủ các bước chính
 - Cân bằng tương phản CLAHE, chỉnh gamma, làm nét unsharp mask.
 - Vá vùng hỏng bằng mask có sẵn (OpenCV Telea / Navier-Stokes).
 - Upscale bằng Lanczos (fallback CPU) hoặc Real-ESRGAN.
-- Adapter cho GFPGAN, Real-ESRGAN, Caffe Colorization và DeOldify.
+- Adapter cho GFPGAN, CodeFormer, Real-ESRGAN, Caffe Colorization và DeOldify.
+- Phục hồi khuôn mặt: GFPGAN (mặc định) hoặc CodeFormer (tùy chọn).
 - Tô màu ảnh đen trắng bằng Caffe (nhẹ, mặc định) hoặc DeOldify (tùy chọn).
 - CLI xử lý một ảnh và ứng dụng Streamlit để so sánh trước/sau.
+- Hậu kỳ nâng cao: làm mượt kênh màu, cân bằng trắng, làm nét có ngưỡng.
+- Quy tắc màu theo vùng (quân phục, phù hiệu) bằng file JSON và 10 preset binh chủng.
+- Tự phát hiện vết xước/rách và vá tự động (`detect_defects`).
+- Xử lý hàng loạt + xuất PNG/TIFF/JPEG kèm DPI và báo cáo JSON.
+- Sidecar metadata (hash ảnh gốc, tham số, trạng thái kiểm duyệt) + CLI audit.
+- Thuật toán DIP tự cài (`src/dip.py`) + backend `manual` chọn được từ CLI/UI.
+- Chỉ số khoa học PSNR/SSIM/Entropy và benchmark phương pháp × thời gian.
+- Phát hiện khuyết điểm thích nghi + canvas chỉnh mask trong Streamlit.
+- Pipeline có điều kiện (`--conditional`) + xem kết quả trung gian trong Streamlit/`--save-stages`.
 - GFPGAN, Real-ESRGAN và Caffe Colorization đã chạy thử thành công trên CPU.
-- Bộ test hiện có **12/12 test pass**.
+- Bộ test hiện có **157/157 test pass**.
 - Model AI được tải cục bộ vào `models/` (không commit vì dung lượng lớn).
   Xem phần [Cài đặt AI](#cài-đặt-ai-tùy-chọn).
 
@@ -59,15 +75,16 @@ Pipeline đã chạy end-to-end trên CPU với đầy đủ các bước chính
 </p>
 
 <p align="center">
-  <em>Kết quả sau GFPGAN → Caffe Colorization → Real-ESRGAN 2x.</em>
+  <em>Kết quả sau GFPGAN → Caffe Colorization → Real-ESRGAN 2x, đã tăng độ sáng và độ tươi.</em>
 </p>
 
 | Hạng mục | Ảnh gốc | Sau phục chế |
 |---|---:|---:|
 | Kích thước | 388 × 515 | 776 × 1030 |
 | Khuôn mặt phát hiện | 1 | 1 |
-| Colorfulness | 5.61 | 22.93 |
-| Laplacian sharpness | 63.54 | 1388.03 |
+| Colorfulness | 5.61 | 29.02 |
+| Độ sáng trung bình | 119.51 | 134.40 |
+| Laplacian sharpness | 63.54 | 1657.58 |
 | Định dạng | JPG | PNG |
 
 > Các chỉ số trên chỉ dùng để kiểm tra kỹ thuật, không thay thế đánh giá bằng
@@ -78,16 +95,24 @@ Lệnh đã dùng để tạo kết quả:
 
 ```bash
 python scripts/run_pipeline.py \
-  --input data/input/images.jpg \
-  --output data/output/images_restored.png \
+  --input data/input/phandinhgiot.jpg \
+  --output data/output/readme_restored.png \
   --face-restore \
   --fidelity 0.7 \
   --colorize \
   --colorize-engine caffe \
-  --color-strength 0.85 \
-  --color-saturation 1.0 \
+  --gamma 1.08 \
+  --color-strength 0.95 \
+  --color-saturation 1.15 \
+  --chroma-smooth 0.5 \
+  --white-balance 0.3 \
+  --sharpen 0.2 \
+  --sharpen-radius 1.5 \
+  --sharpen-threshold 4 \
   --use-ai-upscale \
-  --upscale 2
+  --upscale 2 \
+  --dpi 300 \
+  --icc-profile srgb
 ```
 
 ## Mục tiêu
@@ -124,11 +149,12 @@ python scripts/run_pipeline.py \
 
 ## Pipeline 5 bước
 
-1. **Tiền xử lý**: khử nhiễu muối tiêu/Gauss, cân bằng histogram, gamma.
+1. **Tiền xử lý**: khử nhiễu muối tiêu/Gauss (median, bilateral, NLM), cân bằng histogram, gamma.
 2. **Vá lỗi cấu trúc**: dùng mask vùng rách/xước và inpainting.
 3. **Phục hồi khuôn mặt**: GFPGAN/CodeFormer với mức fidelity phù hợp.
 4. **Tô màu**: Caffe/DeOldify tạo màu nền, sau đó chỉnh tay quân phục/phù hiệu.
-5. **Super-resolution & hậu kỳ**: Real-ESRGAN, làm nét, cân bằng màu, xuất PNG/TIFF.
+5. **Super-resolution & hậu kỳ**: Real-ESRGAN, làm mượt kênh màu, cân bằng
+   trắng (tùy chọn), làm nét có ngưỡng để giảm halo/nhiễu, xuất PNG/TIFF.
 
 ## Cấu trúc dự án
 
@@ -143,7 +169,8 @@ DuAn_HoiSinhKyUc/
 ├── app/
 │   └── streamlit_app.py          # upload / slider trước-sau / tải về
 ├── config/
-│   └── settings.py               # đường dẫn model, tham số mặc định
+│   ├── settings.py               # đường dẫn model, tham số mặc định
+│   └── color_rules.example.json  # mẫu quy tắc màu theo vùng
 ├── data/
 │   ├── input/                    # ảnh gốc (không commit)
 │   └── output/                   # ảnh kết quả (không commit)
@@ -153,22 +180,120 @@ DuAn_HoiSinhKyUc/
 │   └── colorization/             # model Caffe tô màu (không commit)
 ├── scripts/
 │   ├── run_pipeline.py           # CLI xử lý một ảnh
-│   ├── download_models.py        # tải GFPGAN / Real-ESRGAN / colorization
+│   ├── batch_pipeline.py         # CLI xử lý hàng loạt + xuất bản in
+│   ├── cli_common.py             # tham số CLI dùng chung
+│   ├── audit_metadata.py         # xem/cập nhật metadata & kiểm duyệt
+│   ├── compare_quality.py        # so sánh chỉ số chất lượng trước/sau
+│   ├── benchmark.py              # benchmark phương pháp × PSNR/SSIM/thời gian
+│   ├── download_models.py        # tải GFPGAN / Real-ESRGAN / CodeFormer / colorization
 │   └── patch_basicsr.py          # vá tương thích torchvision mới
 ├── src/
 │   ├── __init__.py
 │   ├── io_utils.py               # đọc/ghi ảnh Unicode-safe
 │   ├── preprocessing.py          # khử nhiễu, CLAHE, gamma, sharpen
+│   ├── dip.py                    # thuật toán DIP tự cài (NumPy thuần)
+│   ├── postprocess.py            # làm mượt màu, cân bằng trắng, hoàn thiện
+│   ├── quality.py                # đo độ nét, tương phản, nhiễu, màu
+│   ├── metrics.py                # PSNR, SSIM, entropy, BRISQUE/NIQE tùy chọn
+│   ├── benchmark.py              # tạo suy giảm, chạy phương pháp, tổng hợp bảng
+│   ├── color_rules.py            # điều chỉnh màu theo vùng/mask và preset quân phục
+│   ├── export.py                 # xuất PNG/TIFF/JPEG kèm DPI cho in ấn
+│   ├── batch.py                  # xử lý hàng loạt, gom báo cáo JSON
+│   ├── metadata.py               # sidecar JSON, hash ảnh gốc, trạng thái kiểm duyệt
 │   ├── inpainting.py             # vá vùng hỏng bằng mask
-│   ├── ai_models.py              # adapter GFPGAN, Real-ESRGAN, Caffe, DeOldify
+│   ├── ai_models.py              # adapter GFPGAN, CodeFormer, Real-ESRGAN, Caffe, DeOldify
 │   ├── preview.py                # tạo HTML slider so sánh trước/sau
 │   └── pipeline.py               # ghép các bước theo cấu hình
 └── tests/
     ├── test_preprocessing.py
+    ├── test_postprocess.py
+    ├── test_quality.py
+    ├── test_color_rules.py
+    ├── test_export.py
+    ├── test_batch.py
+    ├── test_metadata.py
+    ├── test_inpainting.py
     ├── test_pipeline.py
     ├── test_preview.py
+    ├── test_dip.py
+    ├── test_metrics.py
+    ├── test_benchmark.py
     └── test_ai_models.py
 ```
+
+## Thuật toán DIP tự cài
+
+`src/dip.py` cài đặt bằng NumPy thuần các thuật toán nền tảng, không gọi API
+xử lý ảnh của OpenCV:
+
+| Nhóm | Hàm | Đối chiếu |
+| --- | --- | --- |
+| Tích chập | `convolve2d`, `filter2d`, `box_kernel` | `cv2.filter2D` / `cv2.blur` |
+| Lọc nhiễu | `gaussian_kernel`, `gaussian_blur`, `box_blur`, `median_filter` | `cv2.GaussianBlur` / `cv2.medianBlur` |
+| Histogram | `histogram`, `histogram_equalization` | `cv2.equalizeHist` |
+| CLAHE | `clahe` (chia tile, clip, nội suy song tuyến) | `cv2.createCLAHE` |
+| Biên | `sobel_gradients`, `sobel_magnitude` | `cv2.Sobel` |
+| Hình thái học | `erode`, `dilate`, `opening`, `closing`, `top_hat`, `black_hat` | `cv2.erode` / `cv2.dilate` |
+
+Chọn backend khi chạy CLI hoặc trên giao diện:
+
+```bash
+python scripts/run_pipeline.py data/input/anh.jpg -o data/output/anh.png --dip-backend manual
+```
+
+`tests/test_dip.py` so khớp từng hàm với OpenCV (sai lệch ≤ 1–2 mức xám với
+lọc/histogram/Sobel/hình thái học; CLAHE kiểm tra bằng tương quan > 0.8 và độ
+tương phản cục bộ tăng). Với `--dip-backend manual`, khử nhiễu median và CLAHE
+dùng thuật toán tự cài; bilateral/NLM vẫn dùng OpenCV vì chưa có bản tự cài.
+
+## Đánh giá khoa học
+
+`src/metrics.py` tự cài các chỉ số có tham chiếu và không tham chiếu:
+
+- **PSNR** = `10·log10(255² / MSE)` (dB); bằng `inf` khi hai ảnh giống hệt.
+- **SSIM** theo Wang et al. (2004), cửa sổ Gaussian 11×11, `σ = 1.5`,
+  `C1 = (0.01·255)²`, `C2 = (0.03·255)²`.
+- **Entropy Shannon** trên histogram 256 mức: `-Σ p·log2(p)` (bit/pixel).
+- **BRISQUE/NIQE** chỉ chạy khi có `opencv-contrib-python`; nếu thiếu, cột
+  hiển thị `-` thay vì báo lỗi.
+
+Benchmark tạo ground-truth có kiểm soát: từ ảnh sạch, thêm mờ Gaussian
+(`σ = 1.2`), nhiễu Gaussian (`σ = 12`), giảm tương phản (`0.7`) và dịch sáng
+(`-10`), rồi đo mức phục hồi của từng phương pháp so với ảnh sạch:
+
+```bash
+python scripts/benchmark.py --max-size 512 --repeat 3 --output data/output/benchmark
+```
+
+Đánh giá một cặp ảnh theo ảnh sạch tham chiếu:
+
+```bash
+python scripts/compare_quality.py --before anh_goc.jpg --after anh_phuc_che.png --reference anh_sach.jpg
+```
+
+Kết quả trên 4 ảnh trong `data/input` (thu nhỏ cạnh dài 512 px, trung vị 3 lần):
+
+| Method | PSNR (dB) | SSIM | Entropy | Sharpness | Noise | Colorfulness | Time (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| identity (ảnh suy giảm) | 20.28 | 0.5754 | 7.150 | 1296.0 | 7.41 | 23.46 | 0.2 |
+| median_opencv | 21.22 | 0.7656 | 7.041 | 81.3 | 1.85 | 10.60 | 0.5 |
+| median_manual | 21.22 | 0.7656 | 7.041 | 81.3 | 1.85 | 10.60 | 103.3 |
+| gaussian_opencv | 21.29 | 0.7883 | 7.020 | 14.9 | 1.48 | 7.84 | 0.4 |
+| gaussian_manual | 21.29 | 0.7884 | 7.020 | 14.6 | 1.48 | 7.81 | 97.9 |
+| clahe_opencv | 17.93 | 0.3518 | 7.593 | 6674.4 | 15.57 | 23.64 | 3.8 |
+| clahe_manual | 17.74 | 0.3468 | 7.595 | 6913.0 | 15.94 | 23.61 | 23.0 |
+| histeq_opencv | 17.52 | 0.3971 | 7.928 | 5124.9 | 12.23 | 23.40 | 1.4 |
+| histeq_manual | 17.52 | 0.3971 | 7.928 | 5124.9 | 12.23 | 23.40 | 4.0 |
+| unsharp | 18.61 | 0.3979 | 7.297 | 4151.9 | 12.97 | 40.14 | 1.2 |
+| preprocess_opencv | 20.52 | 0.6597 | 7.514 | 419.8 | 4.45 | 10.74 | 4.6 |
+| preprocess_manual | 20.27 | 0.6543 | 7.510 | 432.0 | 4.45 | 10.72 | 137.9 |
+
+Nhận xét: median/Gaussian tăng PSNR và SSIM rõ rệt so với ảnh suy giảm;
+CLAHE và cân bằng histogram làm tăng entropy/độ nét nhưng **giảm** PSNR/SSIM
+vì thay đổi phân bố sáng toàn cục — đúng bản chất, không phải lỗi. Bản manual
+cho kết quả gần như trùng OpenCV; chênh lệch thời gian phản ánh chi phí vòng
+lặp NumPy so với C++ đã tối ưu. Chi tiết đầy đủ ở `data/output/benchmark/`
+(`metrics.csv`, `report.md`).
 
 ## Chạy nhanh trên Windows
 
@@ -221,20 +346,41 @@ Các tham số chính:
 
 | Tham số | Ý nghĩa |
 |---------|---------|
-| `--denoise none\|median\|nlm` | Chọn bộ lọc khử nhiễu |
-| `--denoise-strength` | Kích thước median hoặc cường độ NLM |
+| `--denoise none\|median\|bilateral\|nlm` | Chọn bộ lọc khử nhiễu |
+| `--denoise-strength` | Kích thước median hoặc cường độ NLM/bilateral |
+| `--dip-backend` | `opencv` (mặc định) hoặc `manual` dùng thuật toán tự cài trong `src/dip.py` |
 | `--clahe` | Cường độ cân bằng tương phản, `0` để tắt |
-| `--gamma` | `1.0` giữ nguyên; `<1` sáng hơn, `>1` tối hơn |
+| `--gamma` | `1.0` giữ nguyên; `>1` sáng hơn, `<1` tối hơn |
 | `--inpaint-mask` | Ảnh mask trắng đen, vùng trắng là vùng cần vá |
 | `--upscale 1\|2\|4` | Hệ số phóng to |
 | `--sharpen` | Cường độ làm nét, `0` để tắt |
-| `--face-restore` | Bật GFPGAN (cần cài AI) |
-| `--fidelity` | Mức giữ nét gốc của GFPGAN, `0..1` |
+| `--sharpen-radius` | Bán kính làm nét; nhỏ hơn giảm halo (mặc định `1.5`) |
+| `--sharpen-threshold` | Chỉ làm nét vùng có chi tiết; `0` để tắt |
+| `--chroma-smooth` | Làm mượt kênh màu sau tô màu, `0..1` |
+| `--white-balance` | Cân bằng trắng nhẹ sau tô màu, `0..1` (mặc định `0`) |
+| `--face-restore` | Bật phục hồi khuôn mặt (cần cài AI) |
+| `--face-restore-engine gfpgan\|codeformer` | Chọn bộ phục hồi khuôn mặt (mặc định `gfpgan`) |
+| `--fidelity` | Mức giữ nét gốc, `0..1` |
+| `--gfpgan-model` | Đường dẫn model GFPGAN (mặc định trong `models/`) |
+| `--codeformer-model` | Đường dẫn model CodeFormer (mặc định trong `models/`) |
 | `--colorize` | Bật tô màu AI |
 | `--colorize-engine caffe\|deoldify` | Chọn bộ tô màu |
-| `--color-strength` | Cường độ màu, `0..1` (mặc định `0.85`) |
-| `--color-saturation` | Độ bão hòa, `0..2` (mặc định `1.0`) |
+| `--color-strength` | Cường độ màu, `0..1` (mặc định `0.95`) |
+| `--color-saturation` | Độ bão hòa, `0..2` (mặc định `1.15`) |
+| `--color-rules` | File JSON quy tắc màu theo vùng (quân phục, phù hiệu) |
+| `--color-preset` | Preset màu quân phục dựng sẵn (xem bảng bên dưới) |
+| `--color-preset-mask` | File mask vùng áo cho preset (bỏ trống = toàn ảnh) |
+| `--color-preset-strength` | Ghi đè cường độ preset, `0..1` |
+| `--auto-inpaint` | Tự phát hiện vết xước/rách/tối và vá |
+| `--auto-inpaint-dark-threshold` | Ngưỡng phát hiện vết tối, `0..255` (mặc định `35`) |
+| `--auto-inpaint-light-threshold` | Ngưỡng phát hiện vết sáng, `0..255` (mặc định `235`) |
+| `--auto-inpaint-dilate` | Giãn nở mask tự động (mặc định `2`) |
 | `--use-ai-upscale` | Dùng Real-ESRGAN thay Lanczos |
+| `--realesrgan-model` | Đường dẫn model Real-ESRGAN (mặc định trong `models/`) |
+| `--dpi` | Nhúng DPI khi xuất file in (mặc định `0` = tắt) |
+| `--icc-profile` | Nhúng profile màu: `srgb` hoặc đường dẫn `.icc/.icm` |
+| `--write-metadata` | Ghi sidecar JSON cho ảnh xuất |
+| `--metadata-status draft\|reviewed\|approved` | Trạng thái kiểm duyệt trong metadata |
 
 Ví dụ có mask vá ảnh:
 
@@ -250,17 +396,148 @@ python scripts/run_pipeline.py \
 Mask phải cùng kích thước với ảnh gốc. Tạo mask bằng GIMP/Photoshop hoặc bằng
 ngưỡng sáng nếu vết hỏng có màu sắc rõ ràng.
 
+## Quy tắc màu theo vùng
+
+Khi tô màu AI chưa khớp màu quân phục / phù hiệu lịch sử, dùng `--color-rules`
+với file JSON để chỉnh màu theo từng vùng mask. Không cần train lại model.
+
+```json
+{
+  "rules": [
+    {
+      "mask": "data/input/ao_mask.png",
+      "target_color": [45, 90, 80],
+      "strength": 0.6
+    },
+    {
+      "mask": null,
+      "hue_shift": 0,
+      "saturation": 1.05,
+      "value": 1.0
+    }
+  ]
+}
+```
+
+- `mask`: đường dẫn ảnh mask trắng đen (vùng trắng được chỉnh), `null` = toàn ảnh.
+- `target_color`: `[H, S, V]` theo thang OpenCV (`H 0..179`, `S/V 0..255`),
+  kéo màu vùng đó về màu mục tiêu và giữ nguyên độ sáng.
+- `strength`: mức pha màu `0..1`.
+- `hue_shift`, `saturation`, `value`: dịch màu / tăng giảm bão hòa / độ sáng.
+
+Preset màu quân phục dựng sẵn (không cần train model):
+
+| Preset | Binh chủng | Màu |
+| --- | --- | --- |
+| `olive_uniform` | Lục quân | Xanh olive |
+| `jungle_green` | Rằn ri / rừng núi | Xanh rêu đậm |
+| `khaki_uniform` | Kaki thời kháng chiến | Kaki vàng |
+| `navy_uniform` | Hải quân | Xanh nước biển đậm |
+| `coast_guard_blue` | Cảnh sát biển | Xanh biển |
+| `air_force_blue` | Phòng không - Không quân | Xanh da trời |
+| `border_guard_green` | Bộ đội biên phòng | Xanh lá đậm |
+| `police_green` | Công an nhân dân | Xanh rêu |
+| `militia_brown` | Dân quân tự vệ | Nâu đất |
+| `dark_green` | Ảnh tối / mờ | Xanh rêu tối |
+
+Áp preset cho vùng áo đã tách mask:
+
+```bash
+python scripts/run_pipeline.py \
+  --input data/input/chan_dung.jpg \
+  --output data/output/chan_dung_preset.png \
+  --colorize --colorize-engine caffe \
+  --color-preset border_guard_green \
+  --color-preset-mask data/input/ao_mask.png \
+  --color-preset-strength 0.65
+```
+
+Có thể dùng đồng thời `--color-rules` (file JSON) và `--color-preset`; preset
+được nối vào cuối danh sách quy tắc. Xem file mẫu
+`config/color_rules.example.json`.
+
+```bash
+python scripts/run_pipeline.py \
+  --input data/input/chan_dung.jpg \
+  --output data/output/chan_dung_rules.png \
+  --colorize --colorize-engine caffe \
+  --color-rules config/color_rules.example.json
+```
+
+## Xử lý hàng loạt & xuất in ấn
+
+Dùng `scripts/batch_pipeline.py` để phục chế cả thư mục và xuất file in kèm DPI:
+
+```bash
+python scripts/batch_pipeline.py \
+  --input data/input \
+  --output data/output/print \
+  --format tif \
+  --dpi 300 \
+  --recursive
+```
+
+- `--format png|tif|jpg`: nên dùng `png` hoặc `tif` khi in.
+- `--dpi`: nhúng thông số DPI vào file (mặc định `300`; in di ảnh nên `300`–`600`).
+- `--icc-profile`: nhúng profile màu — `srgb` hoặc đường dẫn file `.icc/.icm`
+  (bỏ trống nếu không cần).
+- `--recursive`: quét cả thư mục con, giữ nguyên cấu trúc thư mục.
+- `--skip-existing`: bỏ qua ảnh đã có kết quả.
+- `--limit N`: chỉ xử lý N ảnh đầu (để thử nhanh).
+- `--report`: đường dẫn báo cáo JSON (mặc định `<output>/report.json`).
+
+Mọi tham số xử lý của `run_pipeline.py` (`--denoise`, `--colorize`,
+`--color-rules`, `--upscale`, ...) đều dùng được cho batch. Báo cáo JSON ghi
+trạng thái từng ảnh, lỗi (nếu có) và chỉ số chất lượng trước/sau.
+
+Xuất một ảnh có DPI bằng CLI đơn:
+
+```bash
+python scripts/run_pipeline.py \
+  --input data/input/chan_dung.jpg \
+  --output data/output/chan_dung_300dpi.tif \
+  --dpi 300 \
+  --icc-profile srgb
+```
+
+Lưu ý: DPI chỉ là metadata kích thước in, không thêm điểm ảnh. Muốn in lớn hơn
+phải tăng `--upscale` hoặc dùng `--use-ai-upscale` trước khi xuất.
+
+## Kiểm duyệt & metadata
+
+Mỗi ảnh xuất có thể kèm sidecar JSON (`.png.json`) ghi hash SHA-256 của ảnh
+gốc, tham số pipeline, chỉ số chất lượng và trạng thái kiểm duyệt:
+
+```bash
+python scripts/run_pipeline.py \
+  --input data/input/chan_dung.jpg \
+  --output data/output/chan_dung.png \
+  --write-metadata
+```
+
+Quản lý trạng thái kiểm duyệt:
+
+```bash
+python scripts/audit_metadata.py show data/output/chan_dung.png
+python scripts/audit_metadata.py verify data/output/chan_dung.png --source data/input/chan_dung.jpg
+python scripts/audit_metadata.py approve data/output/chan_dung.png --status approved --reviewer "ten"
+python scripts/audit_metadata.py pending data/output
+```
+
+Trạng thái hợp lệ: `draft` → `reviewed` → `approved`. Chỉ ảnh đã duyệt nên dùng
+để in ấn. Hash ảnh gốc giúp phát hiện nếu file nguồn bị thay đổi sau khi xử lý.
+
 ## Tham số khuyến nghị
 
 Đây là điểm khởi đầu, không phải công thức cố định. Luôn giữ ảnh gốc để so sánh.
 
 | Trường hợp | Gợi ý |
 |---|---|
-| Chân dung cũ, mờ nhẹ | `--denoise median --clahe 2 --gamma 1 --fidelity 0.7 --sharpen 0.4` |
+| Chân dung cũ, mờ nhẹ | `--denoise median --clahe 2 --gamma 1.08 --fidelity 0.7 --sharpen 0.4` |
 | Ảnh nhiễu hạt, xước nhẹ | `--denoise nlm --denoise-strength 7 --clahe 2 --fidelity 0.6` |
 | Ảnh đã khá nét | `--denoise none --clahe 1 --fidelity 0.8 --sharpen 0.2` |
-| Ảnh quá tối | `--gamma 0.8 --clahe 2` |
-| Màu bị nhân tạo | Giảm `--color-strength 0.6`, `--color-saturation 0.9` |
+| Ảnh quá tối | `--gamma 1.2 --clahe 2` |
+| Màu bị nhân tạo / da bị gắt | Giảm `--color-strength 0.8`, `--color-saturation 1.0` |
 | Muốn giữ nét gốc tối đa | Tăng `--fidelity 0.85`, giảm `--sharpen 0.2` |
 | Chỉ cần phóng to, không AI | `--upscale 2` và bỏ `--use-ai-upscale` |
 
@@ -287,8 +564,10 @@ Giao diện cho phép:
 
 - Tải ảnh chân dung và mask vùng hỏng (tùy chọn).
 - Chỉnh khử nhiễu, CLAHE, gamma, độ phóng to, làm nét.
-- Bật/tắt GFPGAN, tô màu AI (Caffe/DeOldify), Real-ESRGAN.
+- Bật/tắt phục hồi khuôn mặt (GFPGAN hoặc CodeFormer), tô màu AI (Caffe/DeOldify), Real-ESRGAN.
+- Chọn preset màu quân phục kèm mask vùng áo và cường độ.
 - Mặc định bật phục hồi khuôn mặt, tô màu và upscale 2x bằng Real-ESRGAN.
+- Mặc định màu đã tăng sáng/tươi: `gamma 1.08`, `color-strength 0.95`, `color-saturation 1.15`.
 - Kéo thanh trượt để so sánh trực tiếp ảnh gốc / ảnh phục chế.
 - Xem cạnh nhau và tải kết quả PNG.
 
@@ -341,12 +620,14 @@ Hoặc tải riêng:
 python scripts/download_models.py --gfpgan
 python scripts/download_models.py --realesrgan
 python scripts/download_models.py --colorization
+python scripts/download_models.py --codeformer
 ```
 
 Các file chính:
 
 - GFPGAN v1.4: `models/GFPGANv1.4.pth` (~350 MB)
 - Real-ESRGAN x4plus: `models/RealESRGAN_x4plus.pth` (~64 MB)
+- CodeFormer: `models/codeformer.pth` (~1.5 GB, tùy chọn)
 - Caffe Colorization: `models/colorization/` (~123 MB)
   - `colorization_deploy_v2.prototxt`
   - `colorization_release_v2.caffemodel`
@@ -379,6 +660,10 @@ python scripts/run_pipeline.py \
 Caffe là bộ tô màu nhẹ, không cần thêm thư viện ngoài. DeOldify cho màu đậm hơn
 nhưng cần cài riêng và dễ gặp lỗi phiên bản; chỉ dùng khi đã cài thành công.
 
+Bộ mặc định mới ưu tiên ảnh sáng, màu dễ nhìn: `gamma 1.08`,
+`color-strength 0.95`, `color-saturation 1.15`. Nếu ảnh bị ám màu hoặc da quá
+gắt, giảm `color-strength`/`color-saturation` trước khi giảm `gamma`.
+
 Lưu ý:
 
 - Bản đã cài dùng PyTorch CPU. Máy có GPU NVIDIA (ví dụ RTX 3050) có thể cài
@@ -386,8 +671,12 @@ Lưu ý:
 - Chạy CPU rất chậm; nên dùng GPU CUDA nếu có.
 - GFPGAN có thể làm khuôn mặt "trẻ hơn" hoặc thay đổi nét gốc nếu fidelity thấp.
 - Real-ESRGAN có thể tạo chi tiết không có trong ảnh; cần kiểm tra thủ công.
-- DeOldify cần cài riêng theo hướng dẫn của repo gốc và tải model colorize.
-  Adapter trong `src/ai_models.py` chỉ hoạt động khi môi trường đã có DeOldify.
+- DeOldify cần cài riêng theo hướng dẫn của repo gốc và tải model colorize;
+  adapter trong `src/ai_models.py` chỉ hoạt động khi môi trường đã có DeOldify.
+- CodeFormer cài từ source (`sczhou/CodeFormer`); tải weight bằng
+  `python scripts/download_models.py --codeformer` và chọn
+  `--face-restore-engine codeformer`. Nếu chưa cài, hệ thống báo lỗi rõ ràng
+  thay vì crash.
 - Màu do AI tạo chỉ là gợi ý; cần chỉnh tay màu da, quân phục, phù hiệu theo
   ảnh gốc và tư liệu lịch sử.
 - Với PyTorch mới, dự án tự đặt `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` để nạp
@@ -416,9 +705,11 @@ Lưu ý:
 python -m unittest discover -s tests -v
 ```
 
-Kết quả hiện tại: **12/12 test pass**. Bộ test kiểm tra tiền xử lý, inpainting,
-pipeline CPU, preview HTML và việc thiếu model AI. Nếu chưa cài OpenCV, một số
-test sẽ được bỏ qua thay vì báo lỗi.
+Kết quả hiện tại: **157/157 test pass**. Bộ test kiểm tra tiền xử lý, inpainting,
+pipeline CPU, hậu kỳ, đo chất lượng, quy tắc màu, xuất bản in, xử lý hàng loạt,
+metadata/kiểm duyệt, preview HTML, thuật toán DIP tự cài, PSNR/SSIM/entropy,
+benchmark và việc thiếu model AI.
+Nếu chưa cài OpenCV, một số test sẽ được bỏ qua thay vì báo lỗi.
 
 Kiểm tra nhanh môi trường AI:
 
@@ -443,13 +734,14 @@ python -m pip check
 
 - [x] Giao diện so sánh trước/sau bằng thanh trượt.
 - [x] Tích hợp GFPGAN / Real-ESRGAN qua adapter và tải model tự động.
-- [ ] Thêm phát hiện vùng hỏng tự động (scratch/crack detection).
-- [ ] Tích hợp CodeFormer như lựa chọn thay GFPGAN.
-- [ ] Thêm bộ lọc màu quân phục theo giai đoạn lịch sử.
-- [ ] Lưu metadata và lịch sử chỉnh sửa cho từng ảnh.
-- [ ] Xử lý hàng loạt (batch) có hàng đợi.
-- [ ] Xuất TIFF 300-600 DPI kèm profile màu.
-- [ ] Quy trình kiểm duyệt hai bước: AI xử lý → người kiểm tra.
+- [x] Hậu kỳ nâng cao: làm mượt màu, cân bằng trắng, làm nét có ngưỡng.
+- [x] Bộ lọc màu quân phục theo vùng mask (`color_rules.py`) + 10 preset binh chủng.
+- [x] Tự phát hiện vùng hỏng (scratch/crack) và vá tự động.
+- [x] Xử lý hàng loạt (batch) kèm báo cáo JSON.
+- [x] Xuất PNG/TIFF/JPEG 300-600 DPI, nhúng profile màu ICC (`--icc-profile`).
+- [x] Sidecar metadata + quy trình kiểm duyệt draft/reviewed/approved.
+- [x] Tích hợp CodeFormer như lựa chọn phục hồi khuôn mặt (cần cài từ source).
+- [ ] Bổ sung preset màu ICC cho từng nhà in (CMYK, máy in cụ thể).
 
 ## Định hướng xã hội
 
