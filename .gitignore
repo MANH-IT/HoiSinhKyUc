@@ -26,3 +26,6 @@ models/*
 !models/.gitkeep
 
 gfpgan/
+
+data/face_dataset/
+data/raw/
