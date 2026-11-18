@@ -39,6 +39,24 @@ python scripts/prepare_face_dataset.py \
 > Với ảnh chân dung thật của dự án, đặt vào `data/raw/portraits/` và bỏ
 > `--no-detect` để tự crop khuôn mặt. Phải có sự đồng ý của gia đình.
 
+### Sinh config low-VRAM tự động
+
+Sau khi clone repo gốc, dùng script để tạo config `num_gpu: 1`,
+`batch_size_per_gpu: 1`, `num_worker_per_gpu: 2` và trỏ đúng dataset:
+
+```bash
+# GFPGAN
+python scripts/make_finetune_config.py --kind gfpgan \
+  --base /path/to/GFPGAN/options/train_gfpgan_v1_simple.yml
+
+# CodeFormer
+python scripts/make_finetune_config.py --kind codeformer \
+  --base /path/to/CodeFormer/options/CodeFormer_stage2.yml
+```
+
+File `<ten_goc>_finetune.yml` được tạo cạnh config gốc. Kiểm tra lại
+`dataroot_gt`/`num_gpu` trước khi chạy.
+
 ## 2. Fine-tune GFPGAN
 
 Repo: <https://github.com/TencentARC/GFPGAN>
