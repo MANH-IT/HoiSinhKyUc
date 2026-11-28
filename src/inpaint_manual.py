@@ -267,9 +267,15 @@ def exemplar_inpaint(image, mask, patch_size=9, search_radius=15, alpha=0.225):
         norm = np.hypot(ngx, ngy)
         safe_norm = np.where(norm > 1e-12, norm, 1.0)
         data = np.abs(-gy * ngx / safe_norm + gx * ngy / safe_norm) / alpha
-        priority = np.where(front, confidence * data, -np.inf)
+        padded_confidence = np.pad(confidence, half, mode="constant", constant_values=0.0)
+        confidence_windows = np.lib.stride_tricks.sliding_window_view(
+            padded_confidence, (patch_size, patch_size), axis=(0, 1)
+        )
+        patch_confidence = np.mean(confidence_windows, axis=(-2, -1))
+        priority = np.where(front, patch_confidence * data, -np.inf)
         position = np.unravel_index(np.argmax(priority), priority.shape)
         py, px = int(position[0]), int(position[1])
+        target_confidence = float(patch_confidence[py, px])
 
         y0, y1 = max(0, py - radius), min(height, py + radius + 1)
         x0, x1 = max(0, px - radius), min(width, px + radius + 1)
@@ -301,7 +307,7 @@ def exemplar_inpaint(image, mask, patch_size=9, search_radius=15, alpha=0.225):
             sy, sx = qy + oy - half, qx + ox - half
             if 0 <= ty < height and 0 <= tx < width and 0 <= sy < height and 0 <= sx < width:
                 working[ty, tx] = source_patch[:, oy, ox]
-                confidence[ty, tx] = confidence[py, px]
+                confidence[ty, tx] = target_confidence
                 known[ty, tx] = True
                 unknown[ty, tx] = False
                 copied += 1

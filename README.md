@@ -284,15 +284,16 @@ python scripts/benchmark.py --inpaint --input data/input --max-size 512 --repeat
 ```
 
 Kết quả trên 4 ảnh `data/input` (xem đầy đủ tại
-`data/output/benchmark/inpaint.md`):
+`data/output/benchmark/inpaint.md`). Mask PSNR tính trên các pixel thuộc mask;
+Mask SSIM tính trên hình chữ nhật bao quanh vết xước vì SSIM cần cấu trúc 2D:
 
 | Method | PSNR (dB) | SSIM | Mask PSNR (dB) | Mask SSIM | Time (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| telea_opencv | 49.79 | 0.9983 | 45.79 | 0.9957 | 3.5 |
-| ns_opencv | 50.71 | 0.9987 | 46.71 | 0.9966 | 2.5 |
-| fmm_manual | 47.98 | 0.9980 | 43.98 | 0.9947 | 204.4 |
-| exemplar | 45.76 | 0.9963 | 41.76 | 0.9901 | 1391.0 |
-| diffusion | 52.26 | 0.9989 | 48.26 | 0.9972 | 1729.0 |
+| telea_opencv | 49.79 | 0.9983 | 29.08 | 0.9957 | 4.5 |
+| ns_opencv | 50.71 | 0.9987 | 30.00 | 0.9966 | 3.6 |
+| fmm_manual | 47.98 | 0.9980 | 27.27 | 0.9947 | 244.9 |
+| exemplar | 46.18 | 0.9964 | 25.47 | 0.9903 | 4511.1 |
+| diffusion | 52.26 | 0.9989 | 31.55 | 0.9972 | 3068.2 |
 
 `fmm_manual` gần OpenCV Telea về chất lượng nhưng chậm hơn do chạy Python;
 `exemplar` và `diffusion` là các mốc đối chiếu, chưa tối ưu tốc độ CPU.

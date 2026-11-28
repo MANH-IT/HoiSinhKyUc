@@ -265,9 +265,10 @@ def mask_from_light_defects(image, threshold=240, dilate=1, adaptive=False, impl
         gray = _to_gray_manual(image)
         if adaptive:
             local = _manual_blur(gray, max(3.0, gray.shape[1] / 20.0))
+            highlight = dip.top_hat(_clip_uint8(gray), kernel=5)
             mask = (gray > threshold) | (
                 (gray - local) >= max(8.0, (255.0 - float(threshold)) * 0.5)
-            )
+            ) | (highlight >= max(8.0, (255.0 - float(threshold)) * 0.5))
         else:
             mask = gray > threshold
         result = np.where(mask, 255, 0).astype(np.uint8)
@@ -440,9 +441,10 @@ def _detect_defects_manual(
                 adaptive_threshold = np.maximum(12.0, float(contrast_k) * local_std)
             else:
                 adaptive_threshold = max(8.0, (255.0 - float(light_threshold)) * sensitivity * 0.5)
+            highlight = dip.top_hat(_clip_uint8(gray), kernel=5)
             light = (gray > int(light_threshold)) | (
                 (gray - local_mean) >= adaptive_threshold
-            )
+            ) | (highlight >= adaptive_threshold)
             light = light & (gray > local_mean + 3.0)
             light = light & (gray > max(int(light_threshold) - 40, 192))
         else:

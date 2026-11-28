@@ -309,6 +309,15 @@ def _mask_region(mask):
     return np.s_[top:bottom, left:right]
 
 
+def _masked_psnr(reference, result, mask):
+    selected = mask > 0
+    difference = result[selected].astype(np.float64) - reference[selected].astype(np.float64)
+    mse = float(np.mean(difference * difference)) if selected.any() else 0.0
+    if mse <= 0.0:
+        return 99.0
+    return float(10.0 * np.log10(255.0 * 255.0 / mse))
+
+
 def benchmark_inpaint(images, methods=None, seed=0, repeat=1):
     registry = inpaint_methods()
     selected = list(methods) if methods is not None else list(registry)
@@ -336,7 +345,7 @@ def benchmark_inpaint(images, methods=None, seed=0, repeat=1):
                     "image": index,
                     "psnr": full.get("psnr"),
                     "ssim": full.get("ssim"),
-                    "masked_psnr": local.get("psnr"),
+                    "masked_psnr": _masked_psnr(reference, result, mask),
                     "masked_ssim": local.get("ssim"),
                     "time_ms": float(np.median(elapsed)),
                 }
@@ -416,7 +425,8 @@ def write_inpaint_markdown(path, summary):
         "# So sanh phuong phap inpaint\n\n"
         "Mask xoc duoc tao ngau nhien bang `synthetic_scratch_mask`, "
         "giong nhau cho moi phuong phap tren cung mot anh. "
-        "Mask PSNR/SSIM duoc tinh tren hinh chu nhat bao quanh vung xoc.\n\n"
+        "Mask PSNR tinh tren cac pixel thuoc mask; Mask SSIM tinh tren hinh "
+        "chu nhat bao quanh vung xoc vi SSIM can cau truc 2D.\n\n"
         + format_inpaint_markdown(summary)
         + "\n"
     )
