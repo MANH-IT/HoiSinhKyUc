@@ -1,0 +1,240 @@
+{
+  "environment": {
+    "python": "3.14.6",
+    "numpy": "2.5.4",
+    "opencv": "5.0.0",
+    "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "cpu_count": 12,
+    "repeat": 3,
+    "seed": 20261125
+  },
+  "conventions": {
+    "color": "RGB input; uint8 levels 0-255; float normalized 0-1; HSV H in degrees [0,360), S/V in [0,1]",
+    "bilateral": "grayscale; range sigma in 8-bit levels; reflect border; exact sliding-window summation with row chunking",
+    "gamma": "forward gamma: normalized output equals normalized input raised to gamma",
+    "unsharp": "output = input + strength * (input - Gaussian(input)); threshold in 8-bit levels",
+    "noise": "MAD of Gaussian high-pass residual with variance correction; uint8 returns levels, float returns normalized units"
+  },
+  "results": {
+    "color": [
+      {
+        "size": [
+          256,
+          256
+        ],
+        "rgb_to_gray_ours_ms": 0.978,
+        "rgb_to_gray_opencv_ms": 0.025,
+        "rgb_to_gray_max_abs_diff": 1,
+        "rgb_to_hsv_ours_ms": 11.121,
+        "rgb_to_hsv_opencv_ms": 0.073,
+        "rgb_to_hsv_max_hue_diff": 1.0
+      },
+      {
+        "size": [
+          512,
+          512
+        ],
+        "rgb_to_gray_ours_ms": 10.332,
+        "rgb_to_gray_opencv_ms": 0.04,
+        "rgb_to_gray_max_abs_diff": 1,
+        "rgb_to_hsv_ours_ms": 52.521,
+        "rgb_to_hsv_opencv_ms": 0.129,
+        "rgb_to_hsv_max_hue_diff": 1.0
+      },
+      {
+        "size": [
+          1024,
+          1024
+        ],
+        "rgb_to_gray_ours_ms": 37.387,
+        "rgb_to_gray_opencv_ms": 0.51,
+        "rgb_to_gray_max_abs_diff": 1,
+        "rgb_to_hsv_ours_ms": 201.832,
+        "rgb_to_hsv_opencv_ms": 0.559,
+        "rgb_to_hsv_max_hue_diff": 1.0
+      }
+    ],
+    "bilateral": [
+      {
+        "size": [
+          64,
+          64
+        ],
+        "radius": 2,
+        "sigma_space": 1.5,
+        "sigma_range": 25.0,
+        "ours_ms": 1.863,
+        "opencv_ms": 0.036,
+        "mean_abs_diff": 2.0291,
+        "max_abs_diff": 15.0,
+        "peak_mib_ours": 2.476
+      },
+      {
+        "size": [
+          128,
+          128
+        ],
+        "radius": 2,
+        "sigma_space": 1.5,
+        "sigma_range": 25.0,
+        "ours_ms": 8.196,
+        "opencv_ms": 0.07,
+        "mean_abs_diff": 2.0588,
+        "max_abs_diff": 15.0,
+        "peak_mib_ours": 6.824
+      },
+      {
+        "size": [
+          256,
+          256
+        ],
+        "radius": 2,
+        "sigma_space": 1.5,
+        "sigma_range": 25.0,
+        "ours_ms": 20.759,
+        "opencv_ms": 0.162,
+        "mean_abs_diff": 2.0267,
+        "max_abs_diff": 16.0,
+        "peak_mib_ours": 14.644
+      }
+    ],
+    "gamma": [
+      {
+        "size": [
+          256,
+          256
+        ],
+        "gamma": 1.7,
+        "ours_ms": 0.353,
+        "numpy_reference_ms": 0.288,
+        "max_abs_diff": 0
+      },
+      {
+        "size": [
+          512,
+          512
+        ],
+        "gamma": 1.7,
+        "ours_ms": 2.568,
+        "numpy_reference_ms": 1.357,
+        "max_abs_diff": 0
+      },
+      {
+        "size": [
+          1024,
+          1024
+        ],
+        "gamma": 1.7,
+        "ours_ms": 15.865,
+        "numpy_reference_ms": 25.567,
+        "max_abs_diff": 0
+      }
+    ],
+    "unsharp": [
+      {
+        "size": [
+          256,
+          256
+        ],
+        "strength": 0.8,
+        "sigma": 1.5,
+        "ours_ms": 9.858,
+        "opencv_reference_ms": 0.402,
+        "mean_abs_diff": 0.1253,
+        "max_abs_diff": 1.0,
+        "peak_mib_ours": 3.001
+      },
+      {
+        "size": [
+          512,
+          512
+        ],
+        "strength": 0.8,
+        "sigma": 1.5,
+        "ours_ms": 123.293,
+        "opencv_reference_ms": 2.979,
+        "mean_abs_diff": 0.1242,
+        "max_abs_diff": 1.0,
+        "peak_mib_ours": 12.001
+      },
+      {
+        "size": [
+          1024,
+          1024
+        ],
+        "strength": 0.8,
+        "sigma": 1.5,
+        "ours_ms": 607.867,
+        "opencv_reference_ms": 14.364,
+        "mean_abs_diff": 0.1237,
+        "max_abs_diff": 1.0,
+        "peak_mib_ours": 48.001
+      }
+    ],
+    "noise": [
+      {
+        "size": [
+          256,
+          256
+        ],
+        "sigma_true_levels": 3.0,
+        "estimate_levels": 3.0169,
+        "relative_error": 0.0056,
+        "estimate_ms": 3.777
+      },
+      {
+        "size": [
+          256,
+          256
+        ],
+        "sigma_true_levels": 8.0,
+        "estimate_levels": 7.9916,
+        "relative_error": 0.001,
+        "estimate_ms": 3.84
+      },
+      {
+        "size": [
+          256,
+          256
+        ],
+        "sigma_true_levels": 15.0,
+        "estimate_levels": 14.9037,
+        "relative_error": 0.0064,
+        "estimate_ms": 3.745
+      },
+      {
+        "size": [
+          256,
+          256
+        ],
+        "sigma_true_levels": 25.0,
+        "estimate_levels": 24.9892,
+        "relative_error": 0.0004,
+        "estimate_ms": 3.52
+      },
+      {
+        "size": [
+          256,
+          256
+        ],
+        "case": "step_edge_no_noise",
+        "estimate_levels": 0.0,
+        "note": "sparse sharp edges do not dominate MAD; this case can be underestimated"
+      },
+      {
+        "size": [
+          256,
+          256
+        ],
+        "case": "textured_no_noise",
+        "estimate_levels": 91.4152,
+        "note": "dense texture leaks into the residual; estimate is biased upward"
+      }
+    ]
+  },
+  "notes": [
+    "OpenCV timings include native optimized code; NumPy timings include Python-level loop overhead in Gaussian and unsharp.",
+    "Bilateral benchmark uses smaller images because the exact NumPy implementation is O(H*W*radius^2).",
+    "This is Phase 1 evidence only; it does not replace or validate the old project benchmark."
+  ]
+}

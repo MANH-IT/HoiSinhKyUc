@@ -1,0 +1,128 @@
+{
+  "scope": "Phase 2 benchmark on synthetic images generated inside a temporary directory; not real historical data",
+  "environment": {
+    "python": "3.14.6",
+    "numpy": "2.5.4",
+    "pillow": "13.0.0",
+    "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "cpu_count": 12,
+    "engine_version": "phase2.0",
+    "repeat": 3,
+    "source_count": 12,
+    "image_size": [
+      128,
+      128
+    ],
+    "seed": 20261125
+  },
+  "results": {
+    "ingest_ms": 12.5827,
+    "split_ms": 0.0484,
+    "operations": [
+      {
+        "operation": "gaussian_noise",
+        "median_ms": 0.9535,
+        "result_shape": [
+          128,
+          128,
+          3
+        ]
+      },
+      {
+        "operation": "gaussian_blur",
+        "median_ms": 4.2327,
+        "result_shape": [
+          128,
+          128,
+          3
+        ]
+      },
+      {
+        "operation": "scratches",
+        "median_ms": 2.6391,
+        "result_shape": [
+          128,
+          128,
+          3
+        ]
+      },
+      {
+        "operation": "missing_mask",
+        "median_ms": 1.0989,
+        "result_shape": [
+          128,
+          128
+        ]
+      },
+      {
+        "operation": "fading",
+        "median_ms": 3.6429,
+        "result_shape": [
+          128,
+          128,
+          3
+        ]
+      },
+      {
+        "operation": "jpeg",
+        "median_ms": 1.0918,
+        "result_shape": [
+          128,
+          128,
+          3
+        ]
+      },
+      {
+        "operation": "resolution",
+        "median_ms": 1.0722,
+        "result_shape": [
+          128,
+          128,
+          3
+        ]
+      },
+      {
+        "operation": "composed_moderate",
+        "median_ms": 12.8715,
+        "result_shape": [
+          128,
+          128,
+          3
+        ],
+        "sampled_operations": [
+          "blur",
+          "noise",
+          "fading",
+          "jpeg"
+        ]
+      }
+    ],
+    "single_pair_ms": 22.8211,
+    "dataset_4_pairs_ms": 62.4137,
+    "validation_ms": 8.3176,
+    "analysis_ms": 1.9404,
+    "generate_pair_peak_mib": 2.772
+  },
+  "checks": {
+    "validation_ok": true,
+    "validation_errors": [],
+    "generated_pairs": 4,
+    "sample_operations": [
+      "scratches",
+      "resolution",
+      "fading",
+      "missing",
+      "blur"
+    ],
+    "split_counts": {
+      "train": 8,
+      "val": 2,
+      "test": 2
+    }
+  },
+  "notes": [
+    "No dataset was downloaded and no source image was modified.",
+    "Timings are CPU-only medians over repeated calls in one temporary run.",
+    "Synthetic degradation statistics do not describe real archival photographs."
+  ]
+}

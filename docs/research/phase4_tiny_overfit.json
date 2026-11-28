@@ -1,0 +1,56 @@
+{
+  "experiment": "phase4_tiny_overfit",
+  "created_at": "2026-11-27T08:44:29.645584+00:00",
+  "data": {
+    "source": "synthetic",
+    "personal_data": false,
+    "sample_id": "synthetic-tiny-overfit",
+    "size": 32,
+    "seed": 20261125,
+    "mask_convention": "0=intact, 255=damaged"
+  },
+  "model": {
+    "parameters": 991,
+    "config": {
+      "base_channels": 4,
+      "levels": 1,
+      "encoder_blocks": [
+        0
+      ],
+      "decoder_blocks": [
+        0
+      ],
+      "bottleneck_blocks": 0,
+      "use_attention": false,
+      "mask_aware": true,
+      "kernel_size": 3,
+      "residual_scale": 1.0,
+      "seed": 20261125,
+      "output_channels": 3,
+      "input_channels": 4
+    }
+  },
+  "training": {
+    "run_id": "tiny-overfit-synthetic-20261125",
+    "steps": 40,
+    "initial_loss": 0.6904939413070679,
+    "final_loss": 0.3631863296031952,
+    "best_loss": 0.3609512448310852,
+    "loss_decreased": true,
+    "parameters_changed": true,
+    "gradient_finite": true,
+    "fixed_patch": true,
+    "checkpoints": [
+      "checkpoint-10.json",
+      "checkpoint-20.json",
+      "checkpoint-30.json",
+      "checkpoint-40.json"
+    ],
+    "metrics_file": "research_data/phase4/checkpoints/tiny-overfit-synthetic-20261125/tiny-overfit-synthetic-20261125-metrics.jsonl"
+  },
+  "resume": {
+    "checkpoint": "research_data/phase4/checkpoints/tiny-overfit-synthetic-20261125/checkpoint-40.json",
+    "restored_exactly": true,
+    "next_step_loss_match": true
+  }
+}
