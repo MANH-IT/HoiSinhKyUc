@@ -37,6 +37,11 @@ st.caption(
 )
 
 with st.sidebar:
+    no_ai = st.checkbox(
+        "Chế độ demo không dùng AI",
+        value=False,
+        help="Tắt GFPGAN/CodeFormer/Caffe/DeOldify/Real-ESRGAN và dùng backend tự cài đặt.",
+    )
     st.header("Xử lý cơ bản")
     denoise_method = st.selectbox(
         "Khử nhiễu",
@@ -133,8 +138,15 @@ with st.sidebar:
         )
         inpaint_method = st.selectbox(
             "Phương pháp inpaint",
-            ["telea", "ns"],
+            ["telea", "ns", "fmm_manual", "exemplar", "diffusion"],
             index=0,
+            format_func=lambda value: {
+                "telea": "Telea (OpenCV)",
+                "ns": "Navier-Stokes (OpenCV)",
+                "fmm_manual": "FMM/Telea (tự cài)",
+                "exemplar": "Exemplar/Criminisi (tự cài)",
+                "diffusion": "Khuếch tán (tự cài)",
+            }[value],
         )
         defect_sensitivity = st.slider(
             "Độ nhạy phát hiện",
@@ -174,6 +186,7 @@ with st.sidebar:
     face_restore = st.checkbox(
         "Phục hồi khuôn mặt (GFPGAN)",
         value=True,
+        disabled=no_ai,
     )
     face_restore_engine = st.selectbox(
         "Engine phục hồi",
@@ -193,7 +206,7 @@ with st.sidebar:
         step=0.05,
         disabled=not face_restore,
     )
-    colorize = st.checkbox("Tô màu bằng AI", value=True)
+    colorize = st.checkbox("Tô màu bằng AI", value=True, disabled=no_ai)
     colorize_engine = st.selectbox(
         "Bộ tô màu",
         options=["caffe", "deoldify"],
@@ -265,8 +278,15 @@ with st.sidebar:
     use_ai_upscale = st.checkbox(
         "Upscale bằng Real-ESRGAN",
         value=upscale > 1,
-        disabled=upscale == 1,
+        disabled=upscale == 1 or no_ai,
     )
+    if no_ai:
+        dip_backend = "manual"
+        face_restore = False
+        colorize = False
+        use_ai_upscale = False
+        if inpaint_method in ("telea", "ns"):
+            inpaint_method = "fmm_manual"
     st.caption(
         "Mặc định đã tăng độ sáng và độ tươi. Giảm độ bão hòa nếu màu da bị gắt. "
         "Lần đầu chạy AI trên CPU có thể chậm."
@@ -451,6 +471,7 @@ config = PipelineConfig(
     denoise=denoise_method,
     denoise_strength=denoise_strength,
     dip_backend=dip_backend,
+    no_ai=no_ai,
     conditional=conditional,
     clahe=clahe_clip,
     gamma=gamma,
@@ -460,6 +481,8 @@ config = PipelineConfig(
     sharpen_threshold=sharpen_threshold,
     chroma_smooth=chroma_smooth,
     white_balance=white_balance,
+    inpaint_method=inpaint_method,
+    inpaint_radius=inpaint_radius,
     auto_inpaint=auto_inpaint,
     face_restore=face_restore,
     face_restore_engine=face_restore_engine,

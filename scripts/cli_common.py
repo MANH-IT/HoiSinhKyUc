@@ -32,6 +32,11 @@ def add_processing_args(parser):
         help="Backend xu ly: opencv hoac manual (thuat toan tu cai dat)",
     )
     parser.add_argument(
+        "--no-ai",
+        action="store_true",
+        help="Che do demo: tat moi AI va ep dung backend manual",
+    )
+    parser.add_argument(
         "--conditional",
         action="store_true",
         help="Tu dieu chinh tham so theo phan tich anh",
@@ -47,9 +52,12 @@ def add_processing_args(parser):
     parser.add_argument("--inpaint-radius", type=int, default=3)
     parser.add_argument(
         "--inpaint-method",
-        choices=["telea", "ns"],
+        choices=["telea", "ns", "fmm_manual", "exemplar", "diffusion"],
         default="telea",
     )
+    parser.add_argument("--inpaint-patch-size", type=int, default=9)
+    parser.add_argument("--inpaint-search-radius", type=int, default=15)
+    parser.add_argument("--inpaint-diffusion-iterations", type=int, default=300)
     parser.add_argument("--upscale", type=int, choices=[1, 2, 4], default=1)
     parser.add_argument("--sharpen", type=float, default=DEFAULT_SHARPEN)
     parser.add_argument(
@@ -198,12 +206,18 @@ def config_from_args(args):
         denoise=args.denoise,
         denoise_strength=args.denoise_strength,
         dip_backend=args.dip_backend,
+        no_ai=getattr(args, "no_ai", False),
         conditional=args.conditional,
         clahe=args.clahe,
         gamma=args.gamma,
         inpaint_mask=args.inpaint_mask,
         inpaint_radius=args.inpaint_radius,
         inpaint_method=args.inpaint_method,
+        inpaint_patch_size=getattr(args, "inpaint_patch_size", 9),
+        inpaint_search_radius=getattr(args, "inpaint_search_radius", 15),
+        inpaint_diffusion_iterations=getattr(
+            args, "inpaint_diffusion_iterations", 300
+        ),
         upscale=args.upscale,
         sharpen=args.sharpen,
         sharpen_radius=args.sharpen_radius,
