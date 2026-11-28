@@ -14,6 +14,7 @@ import numpy as np
 
 from src import dip
 from src.batch import collect_images
+from src.inpainting import inpaint
 from src.io_utils import load_image
 from src.metrics import evaluate, no_reference_metrics
 from src.preprocessing import enhance_contrast, preprocess, unsharp_mask
@@ -271,3 +272,153 @@ def run_benchmark(
         degrade_params=degrade_params,
     )
     return summarize(rows)
+
+
+def inpaint_methods():
+    return {
+        "telea_opencv": lambda image, mask: inpaint(image, mask, method="telea"),
+        "ns_opencv": lambda image, mask: inpaint(image, mask, method="ns"),
+        "fmm_manual": lambda image, mask: inpaint(image, mask, method="fmm_manual"),
+        "exemplar": lambda image, mask: inpaint(image, mask, method="exemplar"),
+        "diffusion": lambda image, mask: inpaint(image, mask, method="diffusion"),
+    }
+
+
+def synthetic_scratch_mask(shape, seed=0):
+    height, width = shape[:2]
+    rng = np.random.default_rng(seed)
+    mask = np.zeros((height, width), dtype=np.uint8)
+    for _ in range(4):
+        start_y = int(rng.integers(5, max(6, height - 5)))
+        start_x = int(rng.integers(5, max(6, width // 3)))
+        length = int(rng.integers(max(8, width // 6), max(9, width // 2)))
+        end_x = min(width - 5, start_x + length)
+        end_y = int(np.clip(start_y + rng.integers(-14, 15), 4, height - 5))
+        cv2.line(mask, (start_x, start_y), (end_x, end_y), 255, 2)
+    return mask
+
+
+def _mask_region(mask):
+    points = np.argwhere(mask > 0)
+    if points.size == 0:
+        return np.s_[:, :]
+    top = max(0, int(points[:, 0].min()) - 2)
+    bottom = min(mask.shape[0], int(points[:, 0].max()) + 3)
+    left = max(0, int(points[:, 1].min()) - 2)
+    right = min(mask.shape[1], int(points[:, 1].max()) + 3)
+    return np.s_[top:bottom, left:right]
+
+
+def benchmark_inpaint(images, methods=None, seed=0, repeat=1):
+    registry = inpaint_methods()
+    selected = list(methods) if methods is not None else list(registry)
+    unknown = [name for name in selected if name not in registry]
+    if unknown:
+        raise ValueError(f"Phuong phap khong ho tro: {', '.join(unknown)}")
+
+    rows = []
+    for index, reference in enumerate(images):
+        reference = np.asarray(reference)
+        mask = synthetic_scratch_mask(reference.shape, seed=seed + index)
+        region = _mask_region(mask)
+        for name in selected:
+            elapsed = []
+            result = None
+            for _ in range(max(1, int(repeat))):
+                start = time.perf_counter()
+                result = registry[name](reference.copy(), mask.copy())
+                elapsed.append((time.perf_counter() - start) * 1000.0)
+            full = evaluate(reference, result)
+            local = evaluate(reference[region], result[region])
+            rows.append(
+                {
+                    "method": name,
+                    "image": index,
+                    "psnr": full.get("psnr"),
+                    "ssim": full.get("ssim"),
+                    "masked_psnr": local.get("psnr"),
+                    "masked_ssim": local.get("ssim"),
+                    "time_ms": float(np.median(elapsed)),
+                }
+            )
+    return rows
+
+
+def summarize_inpaint(rows):
+    order = []
+    grouped = {}
+    for row in rows:
+        if row["method"] not in grouped:
+            order.append(row["method"])
+            grouped[row["method"]] = []
+        grouped[row["method"]].append(row)
+
+    summary = []
+    for method in order:
+        group = grouped[method]
+        item = {"method": method, "images": len(group)}
+        for key in ("psnr", "ssim", "masked_psnr", "masked_ssim", "time_ms"):
+            values = [row[key] for row in group if row.get(key) is not None]
+            item[key] = float(np.mean(values)) if values else None
+        summary.append(item)
+    return summary
+
+
+def format_inpaint_markdown(summary):
+    lines = [
+        "| Method | PSNR (dB) | SSIM | Mask PSNR (dB) | Mask SSIM | Time (ms) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for row in summary:
+        lines.append(
+            "| {method} | {psnr} | {ssim} | {masked_psnr} | {masked_ssim} | {time} |".format(
+                method=row["method"],
+                psnr=_fmt(row.get("psnr")),
+                ssim=_fmt(row.get("ssim"), 4),
+                masked_psnr=_fmt(row.get("masked_psnr")),
+                masked_ssim=_fmt(row.get("masked_ssim"), 4),
+                time=_fmt(row.get("time_ms"), 1),
+            )
+        )
+    return "\n".join(lines)
+
+
+def run_inpaint_benchmark(
+    input_path,
+    methods=None,
+    seed=0,
+    repeat=1,
+    limit=0,
+    recursive=False,
+    max_size=0,
+):
+    images = load_images(
+        input_path,
+        limit=limit,
+        recursive=recursive,
+        max_size=max_size,
+    )
+    if not images:
+        raise ValueError(f"Khong tim thay anh trong: {input_path}")
+    rows = benchmark_inpaint(
+        images,
+        methods=methods,
+        seed=seed,
+        repeat=repeat,
+    )
+    return summarize_inpaint(rows)
+
+
+def write_inpaint_markdown(path, summary):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = (
+        "# So sanh phuong phap inpaint\n\n"
+        "Mask xoc duoc tao ngau nhien bang `synthetic_scratch_mask`, "
+        "giong nhau cho moi phuong phap tren cung mot anh. "
+        "Mask PSNR/SSIM duoc tinh tren hinh chu nhat bao quanh vung xoc.\n\n"
+        + format_inpaint_markdown(summary)
+        + "\n"
+    )
+    path.write_text(content, encoding="utf-8")
+    return path

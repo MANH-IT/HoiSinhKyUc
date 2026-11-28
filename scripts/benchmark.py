@@ -7,9 +7,13 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.benchmark import (
     default_methods,
+    format_inpaint_markdown,
     format_markdown,
+    inpaint_methods,
     run_benchmark,
+    run_inpaint_benchmark,
     write_csv,
+    write_inpaint_markdown,
 )
 
 
@@ -83,11 +87,49 @@ def build_parser():
         default="data/output/benchmark",
         help="Thu muc chua metrics.csv va report.md",
     )
+    parser.add_argument(
+        "--inpaint",
+        action="store_true",
+        help="Chay benchmark 5 phuong phap inpaint va luu inpaint.md",
+    )
     return parser
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+
+    if args.inpaint:
+        methods = None
+        if args.methods:
+            methods = [name.strip() for name in args.methods.split(",") if name.strip()]
+            unknown = [name for name in methods if name not in inpaint_methods()]
+            if unknown:
+                print(
+                    f"Loi: phuong phap khong ho tro: {', '.join(unknown)}",
+                    file=sys.stderr,
+                )
+                return 1
+        try:
+            summary = run_inpaint_benchmark(
+                args.input,
+                methods=methods,
+                seed=args.seed,
+                repeat=args.repeat,
+                limit=args.limit,
+                recursive=args.recursive,
+                max_size=args.max_size,
+            )
+        except Exception as exc:
+            print(f"Loi: {exc}", file=sys.stderr)
+            return 1
+
+        table = format_inpaint_markdown(summary)
+        print(table)
+        output_dir = Path(args.output)
+        report_path = write_inpaint_markdown(output_dir / "inpaint.md", summary)
+        print()
+        print(f"Da luu bao cao: {report_path}")
+        return 0
 
     methods = None
     if args.methods:
