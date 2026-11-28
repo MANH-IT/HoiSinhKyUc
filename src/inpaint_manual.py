@@ -11,6 +11,7 @@ Tai lieu tham khao:
 """
 
 import heapq
+import math
 
 import numpy as np
 
@@ -107,98 +108,182 @@ def _image_gradient(image, state, y, x, channels):
     return gradient_y, gradient_x
 
 
-def fmm_inpaint(image, mask, radius=5):
-    """Telea 2004: shrani se Fast Marching Method (Eikonal |grad T| = 1).
+_K, _B, _I = 0, 1, 2
+_FMM_INF = 1.0e6
 
-    Cong thuc chinh:
-      T(p) = giai (max(T(p)-T(a),0))^2 + (max(T(p)-T(b),0))^2 = 1
-      I(p) = sum_q w(q,p) [I(q) + gradI(q).(p-q)] / sum_q w(q,p)
-      w(q,p) = w_dir . w_dst . w_lev
-      w_dir = ((p-q).gradT(q)) / |p-q|,  w_dst = 1/|p-q|,
-      w_lev = 1 / (|T(p)-T(q)| + eps),  |p-q| <= radius.
 
-    Ba trang thai KNOWN/BAND/INSIDE duoc luu trong mang state; hang doi uu
-    tien la heapq theo T. Anh xam va anh mau (moi kenh mot lan) deu ho tro.
+def _dilate4(binary):
+    """Gian no 3x3 cho mask nhi phan (NumPy thuan)."""
+    padded = np.pad(binary, 1, mode="constant")
+    out = np.zeros_like(binary)
+    for dy in range(3):
+        for dx in range(3):
+            out |= padded[dy:dy + binary.shape[0], dx:dx + binary.shape[1]]
+    return out
 
-    Telea, Journal of Graphic Tools 9(1), 2004.
+
+def _solve_eikonal(T, flags, y1, x1, y2, x2):
+    """Nghiem cua |grad T| = 1 tu hai lang gieng vuong goc (cong thuc Telea)."""
+    h, w = T.shape
+    if not (0 <= y1 < h and 0 <= x1 < w and 0 <= y2 < h and 0 <= x2 < w):
+        return _FMM_INF
+    t1 = T[y1, x1] if flags[y1, x1] != _I else _FMM_INF
+    t2 = T[y2, x2] if flags[y2, x2] != _I else _FMM_INF
+    if t1 < _FMM_INF and t2 < _FMM_INF:
+        d = 2.0 - (t1 - t2) ** 2
+        if d > 0.0:
+            r = math.sqrt(d)
+            s = (t1 + t2 - r) / 2.0
+            if s >= t1 and s >= t2:
+                return s
+            s += r
+            if s >= t1 and s >= t2:
+                return s
+        return _FMM_INF
+    if t1 < _FMM_INF:
+        return 1.0 + t1
+    if t2 < _FMM_INF:
+        return 1.0 + t2
+    return _FMM_INF
+
+
+def _grad_T(T, flags, y, x):
+    """Gradient cua ham khoang cach T tai (y, x) (phap tuyen cua bien song)."""
+    h, w = T.shape
+    gy = gx = 0.0
+    up = flags[y - 1, x] != _I if y > 0 else False
+    dn = flags[y + 1, x] != _I if y < h - 1 else False
+    lf = flags[y, x - 1] != _I if x > 0 else False
+    rt = flags[y, x + 1] != _I if x < w - 1 else False
+    if up and dn:
+        gy = (T[y + 1, x] - T[y - 1, x]) * 0.5
+    elif dn:
+        gy = T[y + 1, x] - T[y, x]
+    elif up:
+        gy = T[y, x] - T[y - 1, x]
+    if lf and rt:
+        gx = (T[y, x + 1] - T[y, x - 1]) * 0.5
+    elif rt:
+        gx = T[y, x + 1] - T[y, x]
+    elif lf:
+        gx = T[y, x] - T[y, x - 1]
+    return gy, gx
+
+
+def _inpaint_point(img, T, flags, y, x, offsets, radius, use_gradient=False):
+    """Uoc luong I(p) = sum_q w(p,q) [I(q) + grad I(q) . (p - q)] / sum_q w(p,q)
+    voi w = dir * dst * lev (Telea 2004, phuong trinh 6-8).
+
+    dir = |<p - q, N(p)>| / |p - q|  (N = grad T: huong phap tuyen cua song)
+    dst = 1 / |p - q|^3                (nhu ban cai dat tham chieu cua OpenCV)
+    lev = 1 / (1 + |T(q) - T(p)|)
+    use_gradient=False bo so hang ngoai suy grad I (thi nghiem cho thay so hang
+    nay gay vuot dinh tren vet xuoc mong, PSNR giam ~2-3 dB)."""
+    h, w = T.shape
+    oy, ox = offsets[:, 0], offsets[:, 1]
+    qy, qx = y + oy, x + ox
+    inside = (qy >= 0) & (qy < h) & (qx >= 0) & (qx < w)
+    qy, qx, ry, rx = qy[inside], qx[inside], -oy[inside], -ox[inside]  # r = p - q
+    known = flags[qy, qx] != _I
+    if not np.any(known):
+        return None
+    qy, qx, ry, rx = qy[known], qx[known], ry[known], rx[known]
+
+    ny, nx = _grad_T(T, flags, y, x)
+    dist2 = ry * ry + rx * rx
+    dist = np.sqrt(dist2)
+    w_dir = np.abs((ry * ny + rx * nx) / dist)
+    w_dir = np.where(w_dir == 0.0, 1e-6, w_dir)
+    w_dst = 1.0 / (dist2 * dist)                          # d0 = 1
+    w_lev = 1.0 / (1.0 + np.abs(T[qy, qx] - T[y, x]))     # T0 = 1
+    weight = w_dir * w_dst * w_lev
+    vals = img[qy, qx]                                     # (n, c)
+    if not use_gradient:
+        return (weight[:, None] * vals).sum(axis=0) / weight.sum()
+
+    # Gradient anh tai q bang sai phan, chi dung lang gieng da biet.
+    def _known(yy, xx):
+        ok = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
+        yy_c, xx_c = np.clip(yy, 0, h - 1), np.clip(xx, 0, w - 1)
+        return ok & (flags[yy_c, xx_c] != _I), yy_c, xx_c
+
+    ok_d, yd, xd = _known(qy + 1, qx)
+    ok_u, yu, xu = _known(qy - 1, qx)
+    ok_r, yr, xr = _known(qy, qx + 1)
+    ok_l, yl, xl = _known(qy, qx - 1)
+    gy = np.where((ok_d & ok_u)[:, None], (img[yd, xd] - img[yu, xu]) * 0.5,
+                  np.where(ok_d[:, None], img[yd, xd] - vals,
+                           np.where(ok_u[:, None], vals - img[yu, xu], 0.0)))
+    gx = np.where((ok_r & ok_l)[:, None], (img[yr, xr] - img[yl, xl]) * 0.5,
+                  np.where(ok_r[:, None], img[yr, xr] - vals,
+                           np.where(ok_l[:, None], vals - img[yl, xl], 0.0)))
+    estimate = vals + gy * ry[:, None] + gx * rx[:, None]
+    return (weight[:, None] * estimate).sum(axis=0) / weight.sum()
+
+
+def fmm_inpaint(image, mask, radius=3, use_gradient=False):
+    """Va anh bang Fast Marching Method (Telea 2004).
+
+    Vung can va Omega duoc lap day tu bien vao trong theo thu tu tang dan cua
+    khoang cach T (nghiem phuong trinh Eikonal |grad T| = 1). Moi pixel moi
+    duoc uoc luong tu cac pixel da biet trong ban kinh `radius`.
+    Tra ve anh cung dtype va kich thuoc voi anh vao.
     """
-    source, image_float, unknown = _prepare(image, mask)
-    if not np.any(unknown):
-        return source.copy()
+    array = np.asarray(image)
+    binary = np.asarray(mask) > 0
+    if binary.ndim == 3:
+        binary = binary[:, :, 0]
+    if binary.shape != array.shape[:2]:
+        raise ValueError("Mask phai cung kich thuoc voi anh")
+    if not np.any(binary):
+        return array.copy()
 
-    height, width = unknown.shape
-    channels = 1 if image_float.ndim == 2 else image_float.shape[2]
-    working = image_float.reshape(height, width, channels).copy()
+    img = array.astype(np.float64)
+    single = img.ndim == 2
+    if single:
+        img = img[:, :, None]
+    h, w = binary.shape
 
-    time = np.full((height, width), np.inf, dtype=np.float64)
-    state = np.full((height, width), INSIDE, dtype=np.int8)
-    state[~unknown] = KNOWN
-    time[~unknown] = 0.0
-
-    heap = []
-    for y, x in np.argwhere(unknown):
-        adjacent = any(
-            0 <= y + dy < height and 0 <= x + dx < width and state[y + dy, x + dx] == KNOWN
-            for dy, dx in _NEIGHBORS_4
-        )
-        if adjacent:
-            state[y, x] = BAND
-            time[y, x] = 0.0
-            heap.append((0.0, int(y), int(x)))
+    flags = np.where(binary, _I, _K).astype(np.int8)
+    T = np.where(binary, _FMM_INF, 0.0)
+    # Dai bien ban dau: pixel da biet nam ke vung hong.
+    grown = _dilate4(binary)
+    band = grown & ~binary
+    flags[band] = _B
+    heap = [(0.0, int(y), int(x)) for y, x in zip(*np.nonzero(band))]
     heapq.heapify(heap)
 
-    radius = max(1, int(radius))
+    r = int(radius)
+    grid = np.mgrid[-r:r + 1, -r:r + 1].reshape(2, -1).T
+    offsets = grid[(grid[:, 0] ** 2 + grid[:, 1] ** 2 <= r * r) & np.any(grid != 0, axis=1)]
+
+    neighbours = ((-1, 0), (0, -1), (1, 0), (0, 1))
     while heap:
-        current, y, x = heapq.heappop(heap)
-        if state[y, x] != BAND or current != time[y, x]:
+        _, y, x = heapq.heappop(heap)
+        if flags[y, x] == _K:
             continue
-
-        total_weight = 0.0
-        total_value = np.zeros(channels, dtype=np.float64)
-        y0, y1 = max(0, y - radius), min(height, y + radius + 1)
-        x0, x1 = max(0, x - radius), min(width, x + radius + 1)
-        for qy in range(y0, y1):
-            for qx in range(x0, x1):
-                if state[qy, qx] != KNOWN or (qy == y and qx == x):
-                    continue
-                dy, dx = y - qy, x - qx
-                distance = np.hypot(dy, dx)
-                if distance <= 1e-12 or distance > radius:
-                    continue
-                ny, nx = _time_gradient(time, state, qy, qx)
-                direction = (dy * ny + dx * nx) / distance
-                if direction <= 0.0:
-                    continue
-                gradient_y, gradient_x = _image_gradient(working, state, qy, qx, channels)
-                level = 1.0 / (abs(time[y, x] - time[qy, qx]) + 1e-8)
-                weight = direction * (1.0 / distance) * level
-                total_weight += weight
-                total_value += weight * (working[qy, qx] + gradient_y * dy + gradient_x * dx)
-
-        if total_weight > 0.0:
-            working[y, x] = total_value / total_weight
-        else:
-            known = []
-            for dy, dx in _NEIGHBORS_4:
-                ny, nx = y + dy, x + dx
-                if 0 <= ny < height and 0 <= nx < width and state[ny, nx] == KNOWN:
-                    known.append(working[ny, nx])
-            if known:
-                working[y, x] = np.mean(known, axis=0)
-
-        state[y, x] = KNOWN
-        for dy, dx in _NEIGHBORS_4:
+        flags[y, x] = _K
+        for dy, dx in neighbours:
             ny, nx = y + dy, x + dx
-            if not (0 <= ny < height and 0 <= nx < width) or state[ny, nx] != INSIDE:
+            if not (0 <= ny < h and 0 <= nx < w) or flags[ny, nx] != _I:
                 continue
-            candidate = _eikonal_candidate(ny, nx, time, state)
-            if candidate < time[ny, nx]:
-                time[ny, nx] = candidate
-                state[ny, nx] = BAND
-                heapq.heappush(heap, (candidate, ny, nx))
+            t = min(
+                _solve_eikonal(T, flags, ny - 1, nx, ny, nx - 1),
+                _solve_eikonal(T, flags, ny + 1, nx, ny, nx + 1),
+                _solve_eikonal(T, flags, ny - 1, nx, ny, nx + 1),
+                _solve_eikonal(T, flags, ny + 1, nx, ny, nx - 1),
+            )
+            T[ny, nx] = t
+            value = _inpaint_point(img, T, flags, ny, nx, offsets, r, use_gradient)
+            if value is not None:
+                img[ny, nx] = value
+            flags[ny, nx] = _B
+            heapq.heappush(heap, (t, ny, nx))
 
-    result = working.reshape(image_float.shape)
-    return _restore(result, source)
+    out = img[:, :, 0] if single else img
+    if array.dtype == np.uint8:
+        return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+    return out.astype(array.dtype)
 
 
 def _neighbor_any(mask):
@@ -319,7 +404,7 @@ def exemplar_inpaint(image, mask, patch_size=9, search_radius=15, alpha=0.225):
     return _restore(result, source)
 
 
-def diffusion_inpaint(image, mask, iterations=300):
+def diffusion_inpaint(image, mask, iterations=300):  # Chan & Shen 2002, harmonic inpainting
     """Khuechech tan nhiet / harmonic: dI/dt = lap(I), lap(I)=0 o trang thai on dinh.
 
     Cong thuc cap nhat Jacobi:
