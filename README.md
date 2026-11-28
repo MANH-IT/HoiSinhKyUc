@@ -23,6 +23,7 @@ Phục chế, tô màu và tái tạo chân dung liệt sĩ / chiến sĩ đã m
 - [Pipeline 5 bước](#pipeline-5-bước)
 - [Cấu trúc dự án](#cấu-trúc-dự-án)
 - [Thuật toán DIP tự cài](#thuật-toán-dip-tự-cài)
+- [Inpainting tự cài](#inpainting-tự-cài)
 - [Đánh giá khoa học](#đánh-giá-khoa-học)
 - [Chạy nhanh trên Windows](#chạy-nhanh-trên-windows)
 - [Cài đặt cơ bản](#cài-đặt-cơ-bản)
@@ -60,11 +61,13 @@ Pipeline đã chạy end-to-end trên CPU với đầy đủ các bước chính
 - Xử lý hàng loạt + xuất PNG/TIFF/JPEG kèm DPI và báo cáo JSON.
 - Sidecar metadata (hash ảnh gốc, tham số, trạng thái kiểm duyệt) + CLI audit.
 - Thuật toán DIP tự cài (`src/dip.py`) + backend `manual` chọn được từ CLI/UI.
+- Inpainting tự cài FMM/Telea, Exemplar/Criminisi và Diffusion (NumPy/heapq).
+- Chế độ `--no-ai` cho demo: tắt mọi AI và ép backend `manual`.
 - Chỉ số khoa học PSNR/SSIM/Entropy và benchmark phương pháp × thời gian.
 - Phát hiện khuyết điểm thích nghi + canvas chỉnh mask trong Streamlit.
 - Pipeline có điều kiện (`--conditional`) + xem kết quả trung gian trong Streamlit/`--save-stages`.
 - GFPGAN, Real-ESRGAN và Caffe Colorization đã chạy thử thành công trên CPU.
-- Bộ test hiện có **157/157 test pass**.
+- Bộ test hiện có **327/327 test pass** (20 subtests).
 - Model AI được tải cục bộ vào `models/` (không commit vì dung lượng lớn).
   Xem phần [Cài đặt AI](#cài-đặt-ai-tùy-chọn).
 
@@ -200,7 +203,8 @@ DuAn_HoiSinhKyUc/
 │   ├── export.py                 # xuất PNG/TIFF/JPEG kèm DPI cho in ấn
 │   ├── batch.py                  # xử lý hàng loạt, gom báo cáo JSON
 │   ├── metadata.py               # sidecar JSON, hash ảnh gốc, trạng thái kiểm duyệt
-│   ├── inpainting.py             # vá vùng hỏng bằng mask
+│   ├── inpainting.py             # vá vùng hỏng bằng mask (OpenCV + manual)
+│   ├── inpaint_manual.py         # FMM/Telea, Exemplar, Diffusion tự cài
 │   ├── ai_models.py              # adapter GFPGAN, CodeFormer, Real-ESRGAN, Caffe, DeOldify
 │   ├── preview.py                # tạo HTML slider so sánh trước/sau
 │   └── pipeline.py               # ghép các bước theo cấu hình
@@ -213,6 +217,7 @@ DuAn_HoiSinhKyUc/
     ├── test_batch.py
     ├── test_metadata.py
     ├── test_inpainting.py
+    ├── test_inpaint_manual.py
     ├── test_pipeline.py
     ├── test_preview.py
     ├── test_dip.py
@@ -245,6 +250,52 @@ python scripts/run_pipeline.py data/input/anh.jpg -o data/output/anh.png --dip-b
 lọc/histogram/Sobel/hình thái học; CLAHE kiểm tra bằng tương quan > 0.8 và độ
 tương phản cục bộ tăng). Với `--dip-backend manual`, khử nhiễu median và CLAHE
 dùng thuật toán tự cài; bilateral/NLM vẫn dùng OpenCV vì chưa có bản tự cài.
+
+## Inpainting tự cài
+
+`src/inpaint_manual.py` cài đặt ba phương pháp vá bằng NumPy/`heapq`, không gọi
+API inpainting của OpenCV:
+
+| Method | Ý tưởng | Tham chiếu |
+| --- | --- | --- |
+| `fmm_manual` | Fast Marching, Eikonal `|∇T| = 1`, trọng số Telea | Telea, *Journal of Graphic Tools* 9(1), 2004 |
+| `exemplar` | Ưu tiên `C(p)·D(p)`, ghép patch SSD | Criminisi, Perez, Toyama, *IEEE TIP* 13(9), 2004 |
+| `diffusion` | Khuếch tán nhiệt `∂I/∂t = ∇²I` | Fourier, *Théorie analytique de la chaleur*, 1822 |
+
+Khi chọn `--dip-backend manual`, phát hiện khuyết điểm dùng
+`black_hat`/`dilation` từ `src/dip.py` và gán nhãn liên thông tự cài (BFS +
+convex hull), còn `telea`/`ns` cũ được thay bằng `fmm_manual`. Mọi method mới
+đều có trong `--inpaint-method` và trong giao diện Streamlit.
+
+Chế độ demo không dùng AI:
+
+```bash
+python scripts/run_pipeline.py data/input/anh.jpg -o data/output/anh.png --no-ai
+```
+
+`--no-ai` tắt GFPGAN, CodeFormer, Caffe Colorization, DeOldify và Real-ESRGAN,
+đồng thời ép `dip_backend=manual`. Trên Streamlit dùng checkbox
+**Chế độ demo không dùng AI**.
+
+Benchmark riêng cho inpainting (5 phương pháp, cùng mask xước giả lập):
+
+```bash
+python scripts/benchmark.py --inpaint --input data/input --max-size 512 --repeat 1 --output data/output/benchmark
+```
+
+Kết quả trên 4 ảnh `data/input` (xem đầy đủ tại
+`data/output/benchmark/inpaint.md`):
+
+| Method | PSNR (dB) | SSIM | Mask PSNR (dB) | Mask SSIM | Time (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| telea_opencv | 49.79 | 0.9983 | 45.79 | 0.9957 | 3.5 |
+| ns_opencv | 50.71 | 0.9987 | 46.71 | 0.9966 | 2.5 |
+| fmm_manual | 47.98 | 0.9980 | 43.98 | 0.9947 | 204.4 |
+| exemplar | 45.76 | 0.9963 | 41.76 | 0.9901 | 1391.0 |
+| diffusion | 52.26 | 0.9989 | 48.26 | 0.9972 | 1729.0 |
+
+`fmm_manual` gần OpenCV Telea về chất lượng nhưng chậm hơn do chạy Python;
+`exemplar` và `diffusion` là các mốc đối chiếu, chưa tối ưu tốc độ CPU.
 
 ## Đánh giá khoa học
 
@@ -349,9 +400,14 @@ Các tham số chính:
 | `--denoise none\|median\|bilateral\|nlm` | Chọn bộ lọc khử nhiễu |
 | `--denoise-strength` | Kích thước median hoặc cường độ NLM/bilateral |
 | `--dip-backend` | `opencv` (mặc định) hoặc `manual` dùng thuật toán tự cài trong `src/dip.py` |
+| `--no-ai` | Tắt mọi AI, ép `manual` + `fmm_manual` để demo không cần model |
 | `--clahe` | Cường độ cân bằng tương phản, `0` để tắt |
 | `--gamma` | `1.0` giữ nguyên; `>1` sáng hơn, `<1` tối hơn |
 | `--inpaint-mask` | Ảnh mask trắng đen, vùng trắng là vùng cần vá |
+| `--inpaint-method` | `telea`, `ns`, `fmm_manual`, `exemplar`, `diffusion` |
+| `--inpaint-patch-size` | Kích thước patch cho `exemplar` (mặc định `9`) |
+| `--inpaint-search-radius` | Bán kính tìm patch cho `exemplar` (mặc định `15`) |
+| `--inpaint-diffusion-iterations` | Số vòng lặp cho `diffusion` (mặc định `300`) |
 | `--upscale 1\|2\|4` | Hệ số phóng to |
 | `--sharpen` | Cường độ làm nét, `0` để tắt |
 | `--sharpen-radius` | Bán kính làm nét; nhỏ hơn giảm halo (mặc định `1.5`) |
@@ -705,10 +761,11 @@ Lưu ý:
 python -m unittest discover -s tests -v
 ```
 
-Kết quả hiện tại: **157/157 test pass**. Bộ test kiểm tra tiền xử lý, inpainting,
-pipeline CPU, hậu kỳ, đo chất lượng, quy tắc màu, xuất bản in, xử lý hàng loạt,
-metadata/kiểm duyệt, preview HTML, thuật toán DIP tự cài, PSNR/SSIM/entropy,
-benchmark và việc thiếu model AI.
+Kết quả hiện tại: **327/327 test pass** (20 subtests). Bộ test kiểm tra tiền xử
+lý, inpainting (kể cả FMM/Exemplar/Diffusion và IoU detection manual vs OpenCV),
+pipeline CPU, chế độ `--no-ai`, hậu kỳ, đo chất lượng, quy tắc màu, xuất bản in,
+xử lý hàng loạt, metadata/kiểm duyệt, preview HTML, thuật toán DIP tự cài,
+PSNR/SSIM/entropy, benchmark và việc thiếu model AI.
 Nếu chưa cài OpenCV, một số test sẽ được bỏ qua thay vì báo lỗi.
 
 Kiểm tra nhanh môi trường AI:
