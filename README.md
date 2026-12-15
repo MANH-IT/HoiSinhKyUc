@@ -69,8 +69,8 @@ Pipeline đã chạy end-to-end trên CPU với đầy đủ các bước chính
 - Pipeline có điều kiện (`--conditional`) + xem kết quả trung gian trong Streamlit/`--save-stages`.
 - GFPGAN, Real-ESRGAN và Caffe Colorization đã chạy thử thành công trên CPU.
 - Pipeline 7 bước không AI (`src/pipeline_manual.py`): CLI `scripts/run_manual.py`
-  và trang Streamlit **Phục chế 7 bước (không AI)**.
-- Bộ test hiện có **347/347 test pass** (20 subtests).
+  và trang Streamlit **Phục chế 7 bước (không AI)**, vẽ nét màu trực tiếp trên ảnh.
+- Bộ test hiện có **450/450 test pass** (20 subtests).
 - Model AI được tải cục bộ vào `models/` (không commit vì dung lượng lớn).
   Xem phần [Cài đặt AI](#cài-đặt-ai-tùy-chọn).
 
@@ -173,8 +173,9 @@ DuAn_HoiSinhKyUc/
 ├── setup_ai.bat                  # tạo venv Python 3.11 + cài AI
 ├── .gitignore
 ├── app/
-│   ├── streamlit_app.py          # upload / slider trước-sau / tải về
-│   └── pages/1_Phục_chế_7_bước.py # trang pipeline 7 bước không AI
+│   ├── streamlit_app.py          # điểm vào: st.navigation (Trang chính, Phục chế 7 bước)
+│   ├── trang_chinh.py            # upload / slider trước-sau / tải về
+│   └── pages/1_Phục_chế_7_bước.py # trang pipeline 7 bước không AI + vẽ nét màu
 ├── config/
 │   ├── settings.py               # đường dẫn model, tham số mặc định
 │   └── color_rules.example.json  # mẫu quy tắc màu theo vùng
@@ -188,6 +189,7 @@ DuAn_HoiSinhKyUc/
 ├── scripts/
 │   ├── run_pipeline.py           # CLI xử lý một ảnh
 │   ├── run_manual.py             # CLI pipeline 7 bước không AI
+│   ├── bench_speed.py            # đo tốc độ Gauss / IBP / pipeline 7 bước
 │   ├── batch_pipeline.py         # CLI xử lý hàng loạt + xuất bản in
 │   ├── cli_common.py             # tham số CLI dùng chung
 │   ├── audit_metadata.py         # xem/cập nhật metadata & kiểm duyệt
@@ -238,7 +240,7 @@ xử lý ảnh của OpenCV:
 
 | Nhóm | Hàm | Đối chiếu |
 | --- | --- | --- |
-| Tích chập | `convolve2d`, `filter2d`, `box_kernel` | `cv2.filter2D` / `cv2.blur` |
+| Tích chập | `convolve2d`, `filter2d`, `box_kernel`, `convolve_separable` | `cv2.filter2D` / `cv2.sepFilter2D` |
 | Lọc nhiễu | `gaussian_kernel`, `gaussian_blur`, `box_blur`, `median_filter` | `cv2.GaussianBlur` / `cv2.medianBlur` |
 | Histogram | `histogram`, `histogram_equalization` | `cv2.equalizeHist` |
 | CLAHE | `clahe` (chia tile, clip, nội suy song tuyến) | `cv2.createCLAHE` |
@@ -255,6 +257,12 @@ python scripts/run_pipeline.py data/input/anh.jpg -o data/output/anh.png --dip-b
 lọc/histogram/Sobel/hình thái học; CLAHE kiểm tra bằng tương quan > 0.8 và độ
 tương phản cục bộ tăng). Với `--dip-backend manual`, khử nhiễu median và CLAHE
 dùng thuật toán tự cài; bilateral/NLM vẫn dùng OpenCV vì chưa có bản tự cài.
+
+Nhân Gauss, box và Sobel tách được (`K = ky·kxᵀ`), nên `gaussian_blur_float`,
+`gaussian_filter`, `box_blur` và `sobel_gradients` dùng `convolve_separable`:
+hai lượt 1D (theo hàng rồi theo cột) thay cho một lượt 2D, tức `kh + kw` thay vì
+`kh·kw` phép nhân mỗi pixel. Kết quả trùng cách 2D cũ (sai lệch < 1e-9,
+`tests/test_dip_separable.py`).
 
 ## Inpainting tự cài
 
@@ -311,10 +319,10 @@ NumPy (không gọi hàm xử lý ảnh của OpenCV):
 | Module | Nội dung | Tham chiếu |
 | --- | --- | --- |
 | `src/filters_manual.py` | Chuyển xám BT.601, lọc song phương, unsharp mask có ngưỡng, gamma | Tomasi & Manduchi, ICCV 1998 |
-| `src/defects_manual.py` | Phát hiện vết xước/bụi: black-hat/top-hat, ngưỡng thích nghi, gán nhãn liên thông, lọc theo độ thuôn dài | — |
+| `src/defects_manual.py` | Phát hiện vết xước/bụi: black-hat/top-hat, ngưỡng robust `median + k·MAD` (mặc định k = 5), gán nhãn liên thông, lọc theo độ thuôn dài | — |
 | `src/frequency.py` | Khử lưới in tuần hoàn: tự phát hiện đỉnh phổ Fourier + lọc notch | Gonzalez & Woods, ch. 4 |
 | `src/colorize_manual.py` | Tô màu có hướng dẫn từ nét gợi ý (giữ nguyên độ sáng Y) | Levin, Lischinski & Weiss, SIGGRAPH 2004 |
-| `src/superres_manual.py` | Nội suy bicubic Keys, siêu phân giải lặp chiếu ngược (IBP) | Keys 1981; Irani & Peleg 1991 |
+| `src/superres_manual.py` | Nội suy bicubic Keys (ma trận thưa `scipy.sparse`, ≤ 4 phần tử/hàng), siêu phân giải lặp chiếu ngược (IBP) | Keys 1981; Irani & Peleg 1991 |
 | `src/pipeline_manual.py` | Ghép 7 bước: xám → FFT notch → song phương → (vá FMM) → CLAHE + gamma → tô màu → IBP + làm nét | — |
 
 ### Chạy bằng CLI
@@ -336,15 +344,54 @@ python scripts/run_manual.py --input data/samples/chan_dung_goc.png \
 
 Script in bảng thời gian từng bước và số đỉnh phổ FFT đã triệt tiêu. Toạ độ
 trong `config/strokes_example.json` ứng với ảnh mẫu 388×515; với ảnh khác cần
-vẽ lại nét theo toạ độ pixel của ảnh đó.
+vẽ lại nét theo toạ độ pixel của ảnh đó, hoặc vẽ trực tiếp trên giao diện (bên dưới).
+
+**Phát hiện vết hỏng (`--auto-inpaint`)** dùng ngưỡng `median + k·MAD` với
+k = 5. Số liệu từ `scripts/report/run_experiments.py`:
+
+| k | F1 holdout (seed 999) | F1 hiệu chỉnh (seed 42) | Báo nhầm trên ảnh thật |
+| ---: | ---: | ---: | ---: |
+| 4 (cũ) | 0.8452 | 0.8658 | 11.55% |
+| **5** | **0.8466** | **0.8689** | **6.13%** |
+
+**Thời gian** trên `chan_dung_goc.png` (388×515, CPU, trung vị 5 lần,
+`python scripts/bench_speed.py`; số liệu: `docs/report/speed_separable.json`):
+
+| Phép đo | Tích chập 2D (cũ) | Tách được (mới) | Nhanh hơn |
+| --- | ---: | ---: | ---: |
+| `gaussian_blur_float` 7×7, ảnh xám | 29.1 ms | 10.6 ms | 2.7× |
+| `gaussian_blur_float` 7×7, ảnh 3 kênh | 110.6 ms | 36.0 ms | 3.1× |
+| IBP x2 (10 vòng), ảnh xám | 1838 ms | 661 ms | 2.8× |
+| IBP x2 (10 vòng), ảnh màu | 5441 ms | 2001 ms | 2.7× |
+| Tổng pipeline `run_manual.py` (nét mẫu, x2) | 10.6 s | 6.6 s | 1.6× |
+
+Bước tốn thời gian nhất hiện nay là tô màu Levin (~3.8 s, giải hệ thưa).
 
 ### Chạy trên Streamlit
 
-`streamlit run app/streamlit_app.py`, rồi chọn trang **Phục chế 7 bước (không AI)**
-ở thanh bên trái (file `app/pages/1_Phục_chế_7_bước.py`). Trên trang này có thể
-tải ảnh và file nét JSON, hoặc bấm **Dùng ảnh mẫu + nét mẫu**; bật/tắt khử lưới
-FFT, tự vá vết hỏng, phóng to x2 IBP; xem lưới ảnh từng bước, bảng thời gian,
-số đỉnh phổ FFT và tải PNG kết quả.
+`streamlit run app/streamlit_app.py` (hoặc `run.bat`), rồi chọn
+**Phục chế 7 bước** ở thanh bên trái (file `app/pages/1_Phục_chế_7_bước.py`;
+trang đầu tiên là **Trang chính**). Trên trang này có thể tải ảnh và file nét
+JSON, hoặc bấm **Dùng ảnh mẫu + nét mẫu**; bật/tắt khử lưới FFT, tự vá vết hỏng,
+phóng to x2 IBP; xem lưới ảnh từng bước, bảng thời gian, số đỉnh phổ FFT và tải
+PNG kết quả.
+
+**Vẽ nét màu** (mục *Vẽ nét màu gợi ý*, dùng `streamlit-drawable-canvas`):
+
+1. Chọn màu: bấm một màu gợi ý **Da**, **Tóc**, **Áo**, **Nền** hoặc tự chọn ở ô màu.
+2. Chỉnh **Độ dày nét**, rồi vẽ vài nét ngắn lên ảnh xám: mỗi vùng (da mặt, tóc,
+   quân phục, nền) chỉ cần 1–3 nét nằm gọn bên trong vùng, không chạm biên.
+3. Bấm **Tô màu với nét đã vẽ** để chạy lại pipeline với nét vừa vẽ
+   (thanh công cụ của canvas có hoàn tác/làm lại).
+4. **Xóa nét** để vẽ lại từ đầu. Không vẽ gì thì trang dùng nét mẫu hoặc file JSON.
+
+Nét vẽ được chuyển thành ảnh nét + mask đúng định dạng `levin_colorize` nhận
+(`colorize_manual.scribbles_from_rgba`). Màu từ nét là giả định của người vẽ,
+không phải màu thật của ảnh gốc.
+
+<p align="center">
+  <img src="docs/report/figures/ui_manual_3.png" alt="Vẽ nét màu trên trang Phục chế 7 bước" width="85%">
+</p>
 
 ## Đánh giá khoa học
 
@@ -811,12 +858,13 @@ Lưu ý:
 python -m unittest discover -s tests -v
 ```
 
-Kết quả hiện tại: **347/347 test pass** (20 subtests). Bộ test kiểm tra tiền xử
+Kết quả hiện tại: **450/450 test pass** (20 subtests). Bộ test kiểm tra tiền xử
 lý, inpainting (kể cả FMM/Exemplar/Diffusion và IoU detection manual vs OpenCV),
 pipeline CPU, chế độ `--no-ai`, hậu kỳ, đo chất lượng, quy tắc màu, xuất bản in,
 xử lý hàng loạt, metadata/kiểm duyệt, preview HTML, thuật toán DIP tự cài,
-PSNR/SSIM/entropy, benchmark, việc thiếu model AI, CLI `run_manual.py` và
-trang Streamlit pipeline 7 bước.
+PSNR/SSIM/entropy, benchmark, việc thiếu model AI, CLI `run_manual.py`,
+trang Streamlit pipeline 7 bước (kể cả vẽ nét màu), điều hướng trang,
+tích chập tách được và ma trận thưa của IBP (so với cách tính cũ, sai lệch < 1e-6).
 Nếu chưa cài OpenCV, một số test sẽ được bỏ qua thay vì báo lỗi.
 
 Kiểm tra nhanh môi trường AI:
