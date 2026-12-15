@@ -22,11 +22,17 @@ STAGE_LABELS = {
     "gray": "1. Ảnh xám",
     "fft": "2. Khử lưới in FFT",
     "denoise": "3. Khử nhiễu song phương",
-    "inpaint": "4. Vá vết hỏng (FMM)",
+    "inpaint": "4. Vá vùng hỏng (FMM)",
     "enhance": "5. CLAHE + gamma",
     "strokes": "6a. Nét màu gợi ý",
     "colorize": "6b. Tô màu Levin",
     "result": "7. Kết quả (IBP + làm nét)",
+}
+# Nhan cho buoc bi tat: o van hien (anh = anh buoc truoc) de day so buoc lien tuc.
+SKIPPED_LABELS = {
+    "fft": "2. Khử lưới in FFT (bỏ qua)",
+    "inpaint": "4. Vá vùng hỏng (bỏ qua)",
+    "colorize": "6. Tô màu (bỏ qua: không có nét gợi ý)",
 }
 
 st.set_page_config(page_title="Phuc che 7 buoc (khong AI)", page_icon=None, layout="wide")
@@ -135,13 +141,18 @@ if "defect_mask" in stages:
     st.caption(f"Tỉ lệ vùng được vá: {info.get('defect_ratio', 0.0):.2%}")
 
 grid = []
+previous = None
 for key in ("gray", "fft", "denoise", "inpaint", "enhance"):
     if key in stages:
-        grid.append((STAGE_LABELS[key], stages[key]))
-if "scribbles" in stages:
-    grid.append((STAGE_LABELS["strokes"], _strokes_overlay(stages["enhance"], stages)))
+        previous = stages[key]
+        grid.append((STAGE_LABELS[key], previous))
+    else:
+        grid.append((SKIPPED_LABELS[key], previous))
 if "colorize" in stages:
+    grid.append((STAGE_LABELS["strokes"], _strokes_overlay(stages["enhance"], stages)))
     grid.append((STAGE_LABELS["colorize"], stages["colorize"]))
+else:
+    grid.append((SKIPPED_LABELS["colorize"], stages["enhance"]))
 grid.append((STAGE_LABELS["result"], result))
 
 st.subheader("Ảnh từng bước")

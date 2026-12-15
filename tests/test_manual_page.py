@@ -25,3 +25,18 @@ def test_manual_page_runs_sample_without_upscale():
     assert metrics["Kích thước kết quả"] == "388×515"
     assert any(h.value == "Ảnh từng bước" for h in at.subheader)
     assert len(at.dataframe) == 1
+
+
+def _captions(at):
+    return [c for image in at.get("image") for c in image.captions]
+
+
+def test_manual_page_shows_skipped_inpaint_tile_with_continuous_numbering():
+    at = AppTest.from_file(str(PAGE), default_timeout=180).run()
+    next(cb for cb in at.checkbox if cb.label == "Phóng to x2 IBP").uncheck()
+    next(b for b in at.button if b.label == "Dùng ảnh mẫu + nét mẫu").click().run()
+    assert not at.exception
+    captions = _captions(at)
+    assert "4. Vá vùng hỏng (bỏ qua)" in captions
+    numbers = [c.split(".")[0].rstrip("ab") for c in captions if c[:1].isdigit()]
+    assert sorted(set(int(n) for n in numbers)) == list(range(1, 8))
