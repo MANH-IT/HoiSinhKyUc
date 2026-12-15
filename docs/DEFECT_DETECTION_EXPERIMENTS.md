@@ -2,7 +2,7 @@
 
 ## 1. Mục tiêu
 
-Đánh giá và hiệu chỉnh `detect_defects()` để giảm false positive trên ảnh chân
+Đánh giá và hiệu chỉnh `phat_hien_cac_khuyet_diem()` để giảm false positive trên ảnh chân
 dung, đồng thời giữ recall hợp lý. Các kết quả dưới đây là số liệu thực chạy.
 
 ## 2. Dữ liệu
@@ -18,7 +18,7 @@ diện đầy đủ cho ảnh chân dung thực tế. Vì vậy kết quả ch�
 
 ## 3. Phương pháp
 
-Các cấu hình được chạy qua `scripts/defect_detection_benchmark.py`. Chỉ số:
+Các cấu hình được chạy qua `kich_ban/danh_gia_phat_hien_khuyet_diem.py`. Chỉ số:
 
 - Precision, Recall, F1, IoU, TP, FP, FN.
 - Đánh giá chất lượng phát hiện dùng `dilate=0` để không làm phình mask.

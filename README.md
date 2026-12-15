@@ -58,17 +58,17 @@ Pipeline đã chạy end-to-end trên CPU với đầy đủ các bước chính
 - CLI xử lý một ảnh và ứng dụng Streamlit để so sánh trước/sau.
 - Hậu kỳ nâng cao: làm mượt kênh màu, cân bằng trắng, làm nét có ngưỡng.
 - Quy tắc màu theo vùng (quân phục, phù hiệu) bằng file JSON và 10 preset binh chủng.
-- Tự phát hiện vết xước/rách và vá tự động (`detect_defects`).
+- Tự phát hiện vết xước/rách và vá tự động (`phat_hien_cac_khuyet_diem`).
 - Xử lý hàng loạt + xuất PNG/TIFF/JPEG kèm DPI và báo cáo JSON.
 - Sidecar metadata (hash ảnh gốc, tham số, trạng thái kiểm duyệt) + CLI audit.
-- Thuật toán DIP tự cài (`src/dip.py`) + backend `manual` chọn được từ CLI/UI.
+- Thuật toán DIP tự cài (`ma_nguon/dip.py`) + backend `manual` chọn được từ CLI/UI.
 - Inpainting tự cài FMM/Telea, Exemplar/Criminisi và Diffusion (NumPy/heapq).
 - Chế độ `--no-ai` cho demo: tắt mọi AI và ép backend `manual`.
 - Chỉ số khoa học PSNR/SSIM/Entropy và benchmark phương pháp × thời gian.
 - Phát hiện khuyết điểm thích nghi + canvas chỉnh mask trong Streamlit.
 - Pipeline có điều kiện (`--conditional`) + xem kết quả trung gian trong Streamlit/`--save-stages`.
 - GFPGAN, Real-ESRGAN và Caffe Colorization đã chạy thử thành công trên CPU.
-- Pipeline 7 bước không AI (`src/pipeline_manual.py`): CLI `scripts/run_manual.py`
+- Pipeline 7 bước không AI (`ma_nguon/quy_trinh_thu_cong.py`): CLI `kich_ban/chay_thu_cong.py`
   và trang Streamlit **Phục chế 7 bước (không AI)**, vẽ nét màu trực tiếp trên ảnh.
 - Bộ test hiện có **450/450 test pass** (20 subtests).
 - Model AI được tải cục bộ vào `models/` (không commit vì dung lượng lớn).
@@ -100,7 +100,7 @@ Pipeline đã chạy end-to-end trên CPU với đầy đủ các bước chính
 Lệnh đã dùng để tạo kết quả:
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/phandinhgiot.jpg \
   --output data/output/readme_restored.png \
   --face-restore \
@@ -169,16 +169,16 @@ DuAn_HoiSinhKyUc/
 ├── README.md
 ├── requirements.txt              # thư viện CPU/UI cơ bản
 ├── requirements-ai.txt           # PyTorch + model AI (tùy chọn)
-├── run.bat                       # tạo venv, cài thư viện, mở Streamlit
-├── setup_ai.bat                  # tạo venv Python 3.11 + cài AI
+├── chay.bat                      # tạo venv, cài thư viện, mở Streamlit
+├── cai_dat_ai.bat                # tạo venv Python 3.11 + cài AI
 ├── .gitignore
-├── app/
-│   ├── streamlit_app.py          # điểm vào: st.navigation (Trang chính, Phục chế 7 bước)
+├── giao_dien/
+│   ├── ung_dung.py               # điểm vào: st.navigation (Trang chính, Phục chế 7 bước)
 │   ├── trang_chinh.py            # upload / slider trước-sau / tải về
-│   └── pages/1_Phục_chế_7_bước.py # trang pipeline 7 bước không AI + vẽ nét màu
-├── config/
-│   ├── settings.py               # đường dẫn model, tham số mặc định
-│   └── color_rules.example.json  # mẫu quy tắc màu theo vùng
+│   └── phuc_che_7_buoc.py        # trang pipeline 7 bước không AI + vẽ nét màu
+├── cau_hinh/
+│   ├── thiet_lap.py              # đường dẫn model, tham số mặc định
+│   └── quy_tac_mau.vi_du.json    # mẫu quy tắc màu theo vùng
 ├── data/
 │   ├── input/                    # ảnh gốc (không commit)
 │   └── output/                   # ảnh kết quả (không commit)
@@ -186,87 +186,87 @@ DuAn_HoiSinhKyUc/
 │   └── images/                   # ảnh minh họa cho README
 ├── models/                       # chứa file .pth (không commit)
 │   └── colorization/             # model Caffe tô màu (không commit)
-├── scripts/
-│   ├── run_pipeline.py           # CLI xử lý một ảnh
-│   ├── run_manual.py             # CLI pipeline 7 bước không AI
-│   ├── bench_speed.py            # đo tốc độ Gauss / IBP / pipeline 7 bước
-│   ├── batch_pipeline.py         # CLI xử lý hàng loạt + xuất bản in
-│   ├── cli_common.py             # tham số CLI dùng chung
-│   ├── audit_metadata.py         # xem/cập nhật metadata & kiểm duyệt
-│   ├── compare_quality.py        # so sánh chỉ số chất lượng trước/sau
-│   ├── benchmark.py              # benchmark phương pháp × PSNR/SSIM/thời gian
-│   ├── download_models.py        # tải GFPGAN / Real-ESRGAN / CodeFormer / colorization
-│   └── patch_basicsr.py          # vá tương thích torchvision mới
-├── src/
+├── kich_ban/
+│   ├── chay_quy_trinh.py         # CLI xử lý một ảnh
+│   ├── chay_thu_cong.py          # CLI pipeline 7 bước không AI
+│   ├── do_toc_do.py              # đo tốc độ Gauss / IBP / pipeline 7 bước
+│   ├── quy_trinh_lo.py           # CLI xử lý hàng loạt + xuất bản in
+│   ├── chung_cli.py              # tham số CLI dùng chung
+│   ├── kiem_toan_sieu_du_lieu.py # xem/cập nhật metadata & kiểm duyệt
+│   ├── so_sanh_chat_luong.py     # so sánh chỉ số chất lượng trước/sau
+│   ├── danh_gia.py               # benchmark phương pháp × PSNR/SSIM/thời gian
+│   ├── tai_ve_cac_mo_hinh.py     # tải GFPGAN / Real-ESRGAN / CodeFormer / colorization
+│   └── va_basicsr.py             # vá tương thích torchvision mới
+├── ma_nguon/
 │   ├── __init__.py
-│   ├── io_utils.py               # đọc/ghi ảnh Unicode-safe
-│   ├── preprocessing.py          # khử nhiễu, CLAHE, gamma, sharpen
+│   ├── tien_ich_io.py            # đọc/ghi ảnh Unicode-safe
+│   ├── tien_xu_ly.py             # khử nhiễu, CLAHE, gamma, sharpen
 │   ├── dip.py                    # thuật toán DIP tự cài (NumPy thuần)
-│   ├── postprocess.py            # làm mượt màu, cân bằng trắng, hoàn thiện
-│   ├── quality.py                # đo độ nét, tương phản, nhiễu, màu
-│   ├── metrics.py                # PSNR, SSIM, entropy, BRISQUE/NIQE tùy chọn
-│   ├── benchmark.py              # tạo suy giảm, chạy phương pháp, tổng hợp bảng
-│   ├── color_rules.py            # điều chỉnh màu theo vùng/mask và preset quân phục
-│   ├── export.py                 # xuất PNG/TIFF/JPEG kèm DPI cho in ấn
-│   ├── batch.py                  # xử lý hàng loạt, gom báo cáo JSON
-│   ├── metadata.py               # sidecar JSON, hash ảnh gốc, trạng thái kiểm duyệt
-│   ├── inpainting.py             # vá vùng hỏng bằng mask (OpenCV + manual)
-│   ├── inpaint_manual.py         # FMM/Telea, Exemplar, Diffusion tự cài
-│   ├── ai_models.py              # adapter GFPGAN, CodeFormer, Real-ESRGAN, Caffe, DeOldify
-│   ├── preview.py                # tạo HTML slider so sánh trước/sau
-│   └── pipeline.py               # ghép các bước theo cấu hình
-└── tests/
-    ├── test_preprocessing.py
-    ├── test_postprocess.py
-    ├── test_quality.py
-    ├── test_color_rules.py
-    ├── test_export.py
-    ├── test_batch.py
-    ├── test_metadata.py
-    ├── test_inpainting.py
-    ├── test_inpaint_manual.py
-    ├── test_pipeline.py
-    ├── test_preview.py
+│   ├── hau_ky.py                 # làm mượt màu, cân bằng trắng, hoàn thiện
+│   ├── chat_luong.py             # đo độ nét, tương phản, nhiễu, màu
+│   ├── cac_chi_so_do.py          # PSNR, SSIM, entropy, BRISQUE/NIQE tùy chọn
+│   ├── danh_gia.py               # tạo suy giảm, chạy phương pháp, tổng hợp bảng
+│   ├── cac_quy_tac_mau.py        # điều chỉnh màu theo vùng/mask và preset quân phục
+│   ├── xuat.py                   # xuất PNG/TIFF/JPEG kèm DPI cho in ấn
+│   ├── lo.py                     # xử lý hàng loạt, gom báo cáo JSON
+│   ├── sieu_du_lieu.py           # sidecar JSON, hash ảnh gốc, trạng thái kiểm duyệt
+│   ├── va_anh.py                 # vá vùng hỏng bằng mask (OpenCV + manual)
+│   ├── va_anh_thu_cong.py        # FMM/Telea, Exemplar, Diffusion tự cài
+│   ├── cac_mo_hinh_ai.py         # adapter GFPGAN, CodeFormer, Real-ESRGAN, Caffe, DeOldify
+│   ├── xem_truoc.py              # tạo HTML slider so sánh trước/sau
+│   └── quy_trinh.py              # ghép các bước theo cấu hình
+└── kiem_thu/
+    ├── test_tien_xu_ly.py
+    ├── test_hau_ky.py
+    ├── test_chat_luong.py
+    ├── test_quy_tac_mau.py
+    ├── test_xuat.py
+    ├── test_lo.py
+    ├── test_sieu_du_lieu.py
+    ├── test_va_anh.py
+    ├── test_va_anh_thu_cong.py
+    ├── test_quy_trinh.py
+    ├── test_xem_truoc.py
     ├── test_dip.py
-    ├── test_metrics.py
-    ├── test_benchmark.py
-    └── test_ai_models.py
+    ├── test_chi_so_do.py
+    ├── test_danh_gia.py
+    └── test_mo_hinh_ai.py
 ```
 
 ## Thuật toán DIP tự cài
 
-`src/dip.py` cài đặt bằng NumPy thuần các thuật toán nền tảng, không gọi API
+`ma_nguon/dip.py` cài đặt bằng NumPy thuần các thuật toán nền tảng, không gọi API
 xử lý ảnh của OpenCV:
 
 | Nhóm | Hàm | Đối chiếu |
 | --- | --- | --- |
-| Tích chập | `convolve2d`, `filter2d`, `box_kernel`, `convolve_separable` | `cv2.filter2D` / `cv2.sepFilter2D` |
-| Lọc nhiễu | `gaussian_kernel`, `gaussian_blur`, `box_blur`, `median_filter` | `cv2.GaussianBlur` / `cv2.medianBlur` |
-| Histogram | `histogram`, `histogram_equalization` | `cv2.equalizeHist` |
+| Tích chập | `convolve2d`, `filter2d`, `nhan_hop`, `tich_chap_tach_duoc` | `cv2.filter2D` / `cv2.sepFilter2D` |
+| Lọc nhiễu | `nhan_gauss`, `lam_mo_gauss`, `lam_mo_hop`, `loc_trung_vi` | `cv2.GaussianBlur` / `cv2.medianBlur` |
+| Histogram | `histogram`, `can_bang_luoc_do` | `cv2.equalizeHist` |
 | CLAHE | `clahe` (chia tile, clip, nội suy song tuyến) | `cv2.createCLAHE` |
-| Biên | `sobel_gradients`, `sobel_magnitude` | `cv2.Sobel` |
-| Hình thái học | `erode`, `dilate`, `opening`, `closing`, `top_hat`, `black_hat` | `cv2.erode` / `cv2.dilate` |
+| Biên | `cac_gradient_sobel`, `bien_do_sobel` | `cv2.Sobel` |
+| Hình thái học | `erode`, `dilate`, `opening`, `closing`, `mu_tren`, `mu_den` | `cv2.erode` / `cv2.dilate` |
 
 Chọn backend khi chạy CLI hoặc trên giao diện:
 
 ```bash
-python scripts/run_pipeline.py data/input/anh.jpg -o data/output/anh.png --dip-backend manual
+python kich_ban/chay_quy_trinh.py data/input/anh.jpg -o data/output/anh.png --dip-backend manual
 ```
 
-`tests/test_dip.py` so khớp từng hàm với OpenCV (sai lệch ≤ 1–2 mức xám với
+`kiem_thu/test_dip.py` so khớp từng hàm với OpenCV (sai lệch ≤ 1–2 mức xám với
 lọc/histogram/Sobel/hình thái học; CLAHE kiểm tra bằng tương quan > 0.8 và độ
 tương phản cục bộ tăng). Với `--dip-backend manual`, khử nhiễu median và CLAHE
 dùng thuật toán tự cài; bilateral/NLM vẫn dùng OpenCV vì chưa có bản tự cài.
 
-Nhân Gauss, box và Sobel tách được (`K = ky·kxᵀ`), nên `gaussian_blur_float`,
-`gaussian_filter`, `box_blur` và `sobel_gradients` dùng `convolve_separable`:
+Nhân Gauss, box và Sobel tách được (`K = ky·kxᵀ`), nên `lam_mo_gauss_thuc`,
+`loc_gauss`, `lam_mo_hop` và `cac_gradient_sobel` dùng `tich_chap_tach_duoc`:
 hai lượt 1D (theo hàng rồi theo cột) thay cho một lượt 2D, tức `kh + kw` thay vì
 `kh·kw` phép nhân mỗi pixel. Kết quả trùng cách 2D cũ (sai lệch < 1e-9,
-`tests/test_dip_separable.py`).
+`kiem_thu/test_dip_tach_duoc.py`).
 
 ## Inpainting tự cài
 
-`src/inpaint_manual.py` cài đặt ba phương pháp vá bằng NumPy/`heapq`, không gọi
+`ma_nguon/va_anh_thu_cong.py` cài đặt ba phương pháp vá bằng NumPy/`heapq`, không gọi
 API inpainting của OpenCV:
 
 | Method | Ý tưởng | Tham chiếu |
@@ -276,14 +276,14 @@ API inpainting của OpenCV:
 | `diffusion` | Khuếch tán nhiệt `∂I/∂t = ∇²I` | Fourier, *Théorie analytique de la chaleur*, 1822 |
 
 Khi chọn `--dip-backend manual`, phát hiện khuyết điểm dùng
-`black_hat`/`dilation` từ `src/dip.py` và gán nhãn liên thông tự cài (BFS +
+`mu_den`/`dilation` từ `ma_nguon/dip.py` và gán nhãn liên thông tự cài (BFS +
 convex hull), còn `telea`/`ns` cũ được thay bằng `fmm_manual`. Mọi method mới
 đều có trong `--inpaint-method` và trong giao diện Streamlit.
 
 Chế độ demo không dùng AI:
 
 ```bash
-python scripts/run_pipeline.py data/input/anh.jpg -o data/output/anh.png --no-ai
+python kich_ban/chay_quy_trinh.py data/input/anh.jpg -o data/output/anh.png --no-ai
 ```
 
 `--no-ai` tắt GFPGAN, CodeFormer, Caffe Colorization, DeOldify và Real-ESRGAN,
@@ -293,7 +293,7 @@ python scripts/run_pipeline.py data/input/anh.jpg -o data/output/anh.png --no-ai
 Benchmark riêng cho inpainting (5 phương pháp, cùng mask xước giả lập):
 
 ```bash
-python scripts/benchmark.py --inpaint --input data/input --max-size 512 --repeat 1 --output data/output/benchmark
+python kich_ban/danh_gia.py --inpaint --input data/input --max-size 512 --repeat 1 --output data/output/benchmark
 ```
 
 Kết quả trên 4 ảnh `data/input` (xem đầy đủ tại
@@ -318,18 +318,18 @@ NumPy (không gọi hàm xử lý ảnh của OpenCV):
 
 | Module | Nội dung | Tham chiếu |
 | --- | --- | --- |
-| `src/filters_manual.py` | Chuyển xám BT.601, lọc song phương, unsharp mask có ngưỡng, gamma | Tomasi & Manduchi, ICCV 1998 |
-| `src/defects_manual.py` | Phát hiện vết xước/bụi: black-hat/top-hat, ngưỡng robust `median + k·MAD` (mặc định k = 5), gán nhãn liên thông, lọc theo độ thuôn dài | — |
-| `src/frequency.py` | Khử lưới in tuần hoàn: tự phát hiện đỉnh phổ Fourier + lọc notch | Gonzalez & Woods, ch. 4 |
-| `src/colorize_manual.py` | Tô màu có hướng dẫn từ nét gợi ý (giữ nguyên độ sáng Y) | Levin, Lischinski & Weiss, SIGGRAPH 2004 |
-| `src/superres_manual.py` | Nội suy bicubic Keys (ma trận thưa `scipy.sparse`, ≤ 4 phần tử/hàng), siêu phân giải lặp chiếu ngược (IBP) | Keys 1981; Irani & Peleg 1991 |
-| `src/pipeline_manual.py` | Ghép 7 bước: xám → FFT notch → song phương → (vá FMM) → CLAHE + gamma → tô màu → IBP + làm nét | — |
+| `ma_nguon/bo_loc_thu_cong.py` | Chuyển xám BT.601, lọc song phương, unsharp mask có ngưỡng, gamma | Tomasi & Manduchi, ICCV 1998 |
+| `ma_nguon/cac_khuyet_diem_thu_cong.py` | Phát hiện vết xước/bụi: black-hat/top-hat, ngưỡng robust `median + k·MAD` (mặc định k = 5), gán nhãn liên thông, lọc theo độ thuôn dài | — |
+| `ma_nguon/tan_so.py` | Khử lưới in tuần hoàn: tự phát hiện đỉnh phổ Fourier + lọc notch | Gonzalez & Woods, ch. 4 |
+| `ma_nguon/to_mau_thu_cong.py` | Tô màu có hướng dẫn từ nét gợi ý (giữ nguyên độ sáng Y) | Levin, Lischinski & Weiss, SIGGRAPH 2004 |
+| `ma_nguon/sieu_phan_giai_thu_cong.py` | Nội suy bicubic Keys (ma trận thưa `scipy.sparse`, ≤ 4 phần tử/hàng), siêu phân giải lặp chiếu ngược (IBP) | Keys 1981; Irani & Peleg 1991 |
+| `ma_nguon/quy_trinh_thu_cong.py` | Ghép 7 bước: xám → FFT notch → song phương → (vá FMM) → CLAHE + gamma → tô màu → IBP + làm nét | — |
 
 ### Chạy bằng CLI
 
 ```bash
-python scripts/run_manual.py --input data/samples/chan_dung_goc.png \
-    --output data/output/ket_qua.png --strokes config/strokes_example.json \
+python kich_ban/chay_thu_cong.py --input data/samples/chan_dung_goc.png \
+    --output data/output/ket_qua.png --strokes cau_hinh/net_vi_du.json \
     --save-stages data/output/stages
 ```
 
@@ -343,11 +343,11 @@ python scripts/run_manual.py --input data/samples/chan_dung_goc.png \
 | `--save-stages DIR` | Lưu ảnh từng bước (`01_gray.png`, `02_fft.png`, ...) |
 
 Script in bảng thời gian từng bước và số đỉnh phổ FFT đã triệt tiêu. Toạ độ
-trong `config/strokes_example.json` ứng với ảnh mẫu 388×515; với ảnh khác cần
+trong `cau_hinh/net_vi_du.json` ứng với ảnh mẫu 388×515; với ảnh khác cần
 vẽ lại nét theo toạ độ pixel của ảnh đó, hoặc vẽ trực tiếp trên giao diện (bên dưới).
 
 **Phát hiện vết hỏng (`--auto-inpaint`)** dùng ngưỡng `median + k·MAD` với
-k = 5. Số liệu từ `scripts/report/run_experiments.py`:
+k = 5. Số liệu từ `kich_ban/bao_cao/chay_cac_thi_nghiem.py`:
 
 | k | F1 holdout (seed 999) | F1 hiệu chỉnh (seed 42) | Báo nhầm trên ảnh thật |
 | ---: | ---: | ---: | ---: |
@@ -355,22 +355,22 @@ k = 5. Số liệu từ `scripts/report/run_experiments.py`:
 | **5** | **0.8466** | **0.8689** | **6.13%** |
 
 **Thời gian** trên `chan_dung_goc.png` (388×515, CPU, trung vị 5 lần,
-`python scripts/bench_speed.py`; số liệu: `docs/report/speed_separable.json`):
+`python kich_ban/do_toc_do.py`; số liệu: `docs/report/speed_separable.json`):
 
 | Phép đo | Tích chập 2D (cũ) | Tách được (mới) | Nhanh hơn |
 | --- | ---: | ---: | ---: |
-| `gaussian_blur_float` 7×7, ảnh xám | 29.1 ms | 10.6 ms | 2.7× |
-| `gaussian_blur_float` 7×7, ảnh 3 kênh | 110.6 ms | 36.0 ms | 3.1× |
+| `lam_mo_gauss_thuc` 7×7, ảnh xám | 29.1 ms | 10.6 ms | 2.7× |
+| `lam_mo_gauss_thuc` 7×7, ảnh 3 kênh | 110.6 ms | 36.0 ms | 3.1× |
 | IBP x2 (10 vòng), ảnh xám | 1838 ms | 661 ms | 2.8× |
 | IBP x2 (10 vòng), ảnh màu | 5441 ms | 2001 ms | 2.7× |
-| Tổng pipeline `run_manual.py` (nét mẫu, x2) | 10.6 s | 6.6 s | 1.6× |
+| Tổng pipeline `chay_thu_cong.py` (nét mẫu, x2) | 10.6 s | 6.6 s | 1.6× |
 
 Bước tốn thời gian nhất hiện nay là tô màu Levin (~3.8 s, giải hệ thưa).
 
 ### Chạy trên Streamlit
 
-`streamlit run app/streamlit_app.py` (hoặc `run.bat`), rồi chọn
-**Phục chế 7 bước** ở thanh bên trái (file `app/pages/1_Phục_chế_7_bước.py`;
+`streamlit run giao_dien/ung_dung.py` (hoặc `chay.bat`), rồi chọn
+**Phục chế 7 bước** ở thanh bên trái (file `giao_dien/phuc_che_7_buoc.py`;
 trang đầu tiên là **Trang chính**). Trên trang này có thể tải ảnh và file nét
 JSON, hoặc bấm **Dùng ảnh mẫu + nét mẫu**; bật/tắt khử lưới FFT, tự vá vết hỏng,
 phóng to x2 IBP; xem lưới ảnh từng bước, bảng thời gian, số đỉnh phổ FFT và tải
@@ -385,8 +385,8 @@ PNG kết quả.
    (thanh công cụ của canvas có hoàn tác/làm lại).
 4. **Xóa nét** để vẽ lại từ đầu. Không vẽ gì thì trang dùng nét mẫu hoặc file JSON.
 
-Nét vẽ được chuyển thành ảnh nét + mask đúng định dạng `levin_colorize` nhận
-(`colorize_manual.scribbles_from_rgba`). Màu từ nét là giả định của người vẽ,
+Nét vẽ được chuyển thành ảnh nét + mask đúng định dạng `to_mau_levin` nhận
+(`to_mau_thu_cong.cac_net_ve_tu_rgba`). Màu từ nét là giả định của người vẽ,
 không phải màu thật của ảnh gốc.
 
 <p align="center">
@@ -395,7 +395,7 @@ không phải màu thật của ảnh gốc.
 
 ## Đánh giá khoa học
 
-`src/metrics.py` tự cài các chỉ số có tham chiếu và không tham chiếu:
+`ma_nguon/cac_chi_so_do.py` tự cài các chỉ số có tham chiếu và không tham chiếu:
 
 - **PSNR** = `10·log10(255² / MSE)` (dB); bằng `inf` khi hai ảnh giống hệt.
 - **SSIM** theo Wang et al. (2004), cửa sổ Gaussian 11×11, `σ = 1.5`,
@@ -409,13 +409,13 @@ Benchmark tạo ground-truth có kiểm soát: từ ảnh sạch, thêm mờ Gau
 (`-10`), rồi đo mức phục hồi của từng phương pháp so với ảnh sạch:
 
 ```bash
-python scripts/benchmark.py --max-size 512 --repeat 3 --output data/output/benchmark
+python kich_ban/danh_gia.py --max-size 512 --repeat 3 --output data/output/benchmark
 ```
 
 Đánh giá một cặp ảnh theo ảnh sạch tham chiếu:
 
 ```bash
-python scripts/compare_quality.py --before anh_goc.jpg --after anh_phuc_che.png --reference anh_sach.jpg
+python kich_ban/so_sanh_chat_luong.py --before anh_goc.jpg --after anh_phuc_che.png --reference anh_sach.jpg
 ```
 
 Kết quả trên 4 ảnh trong `data/input` (thu nhỏ cạnh dài 512 px, trung vị 3 lần):
@@ -445,9 +445,9 @@ lặp NumPy so với C++ đã tối ưu. Chi tiết đầy đủ ở `data/outpu
 ## Chạy nhanh trên Windows
 
 ```bat
-setup_ai.bat
-.venv\Scripts\python.exe scripts\download_models.py --all
-run.bat
+cai_dat_ai.bat
+.venv\Scripts\python.exe kich_ban\tai_ve_cac_mo_hinh.py --all
+chay.bat
 ```
 
 Sau đó mở trình duyệt tại địa chỉ Streamlit in ra, tải ảnh lên và giữ mặc định:
@@ -481,7 +481,7 @@ pip install -r requirements.txt
 ## Chạy CLI
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/chan_dung.jpg \
   --output data/output/chan_dung_phuc_che.png \
   --denoise median \
@@ -495,7 +495,7 @@ Các tham số chính:
 |---------|---------|
 | `--denoise none\|median\|bilateral\|nlm` | Chọn bộ lọc khử nhiễu |
 | `--denoise-strength` | Kích thước median hoặc cường độ NLM/bilateral |
-| `--dip-backend` | `opencv` (mặc định) hoặc `manual` dùng thuật toán tự cài trong `src/dip.py` |
+| `--dip-backend` | `opencv` (mặc định) hoặc `manual` dùng thuật toán tự cài trong `ma_nguon/dip.py` |
 | `--no-ai` | Tắt mọi AI, ép `manual` + `fmm_manual` để demo không cần model |
 | `--clahe` | Cường độ cân bằng tương phản, `0` để tắt |
 | `--gamma` | `1.0` giữ nguyên; `>1` sáng hơn, `<1` tối hơn |
@@ -537,7 +537,7 @@ Các tham số chính:
 Ví dụ có mask vá ảnh:
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/chan_dung.jpg \
   --inpaint-mask data/input/chan_dung_mask.png \
   --output data/output/chan_dung_phuc_che.png \
@@ -595,7 +595,7 @@ Preset màu quân phục dựng sẵn (không cần train model):
 Áp preset cho vùng áo đã tách mask:
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/chan_dung.jpg \
   --output data/output/chan_dung_preset.png \
   --colorize --colorize-engine caffe \
@@ -606,22 +606,22 @@ python scripts/run_pipeline.py \
 
 Có thể dùng đồng thời `--color-rules` (file JSON) và `--color-preset`; preset
 được nối vào cuối danh sách quy tắc. Xem file mẫu
-`config/color_rules.example.json`.
+`cau_hinh/quy_tac_mau.vi_du.json`.
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/chan_dung.jpg \
   --output data/output/chan_dung_rules.png \
   --colorize --colorize-engine caffe \
-  --color-rules config/color_rules.example.json
+  --color-rules cau_hinh/quy_tac_mau.vi_du.json
 ```
 
 ## Xử lý hàng loạt & xuất in ấn
 
-Dùng `scripts/batch_pipeline.py` để phục chế cả thư mục và xuất file in kèm DPI:
+Dùng `kich_ban/quy_trinh_lo.py` để phục chế cả thư mục và xuất file in kèm DPI:
 
 ```bash
-python scripts/batch_pipeline.py \
+python kich_ban/quy_trinh_lo.py \
   --input data/input \
   --output data/output/print \
   --format tif \
@@ -638,14 +638,14 @@ python scripts/batch_pipeline.py \
 - `--limit N`: chỉ xử lý N ảnh đầu (để thử nhanh).
 - `--report`: đường dẫn báo cáo JSON (mặc định `<output>/report.json`).
 
-Mọi tham số xử lý của `run_pipeline.py` (`--denoise`, `--colorize`,
+Mọi tham số xử lý của `chay_quy_trinh.py` (`--denoise`, `--colorize`,
 `--color-rules`, `--upscale`, ...) đều dùng được cho batch. Báo cáo JSON ghi
 trạng thái từng ảnh, lỗi (nếu có) và chỉ số chất lượng trước/sau.
 
 Xuất một ảnh có DPI bằng CLI đơn:
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/chan_dung.jpg \
   --output data/output/chan_dung_300dpi.tif \
   --dpi 300 \
@@ -661,7 +661,7 @@ Mỗi ảnh xuất có thể kèm sidecar JSON (`.png.json`) ghi hash SHA-256 c�
 gốc, tham số pipeline, chỉ số chất lượng và trạng thái kiểm duyệt:
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/chan_dung.jpg \
   --output data/output/chan_dung.png \
   --write-metadata
@@ -670,10 +670,10 @@ python scripts/run_pipeline.py \
 Quản lý trạng thái kiểm duyệt:
 
 ```bash
-python scripts/audit_metadata.py show data/output/chan_dung.png
-python scripts/audit_metadata.py verify data/output/chan_dung.png --source data/input/chan_dung.jpg
-python scripts/audit_metadata.py approve data/output/chan_dung.png --status approved --reviewer "ten"
-python scripts/audit_metadata.py pending data/output
+python kich_ban/kiem_toan_sieu_du_lieu.py show data/output/chan_dung.png
+python kich_ban/kiem_toan_sieu_du_lieu.py verify data/output/chan_dung.png --source data/input/chan_dung.jpg
+python kich_ban/kiem_toan_sieu_du_lieu.py approve data/output/chan_dung.png --status approved --reviewer "ten"
+python kich_ban/kiem_toan_sieu_du_lieu.py pending data/output
 ```
 
 Trạng thái hợp lệ: `draft` → `reviewed` → `approved`. Chỉ ảnh đã duyệt nên dùng
@@ -698,10 +698,10 @@ upscale quá 2x nếu ảnh gốc quá nhỏ, vì AI có thể tạo chi tiết 
 
 ## Chạy giao diện Streamlit
 
-Cách nhanh trên Windows: nhấp đúp `run.bat`, hoặc chạy:
+Cách nhanh trên Windows: nhấp đúp `chay.bat`, hoặc chạy:
 
 ```bat
-run.bat
+chay.bat
 ```
 
 Script tự tạo `.venv`, cài `requirements.txt` nếu cần và mở Streamlit.
@@ -709,7 +709,7 @@ Script tự tạo `.venv`, cài `requirements.txt` nếu cần và mở Streamli
 Hoặc chạy thủ công:
 
 ```bash
-streamlit run app/streamlit_app.py
+streamlit run giao_dien/ung_dung.py
 ```
 
 Giao diện cho phép:
@@ -732,7 +732,7 @@ Khi bật AI nhưng thiếu model/thư viện, giao diện sẽ báo lỗi và h
 Trên Windows, cách nhanh nhất là chạy:
 
 ```bat
-setup_ai.bat
+cai_dat_ai.bat
 ```
 
 Script sẽ tạo lại `.venv` bằng **Python 3.11**, cài thư viện AI, vá lỗi tương
@@ -758,22 +758,22 @@ py -3.11 -m venv .venv
 python -m pip install --upgrade pip setuptools wheel
 pip install -r requirements.txt
 pip install -r requirements-ai.txt
-python scripts\patch_basicsr.py
+python kich_ban\va_basicsr.py
 ```
 
 Tải model vào thư mục `models/`:
 
 ```bash
-python scripts/download_models.py --all
+python kich_ban/tai_ve_cac_mo_hinh.py --all
 ```
 
 Hoặc tải riêng:
 
 ```bash
-python scripts/download_models.py --gfpgan
-python scripts/download_models.py --realesrgan
-python scripts/download_models.py --colorization
-python scripts/download_models.py --codeformer
+python kich_ban/tai_ve_cac_mo_hinh.py --gfpgan
+python kich_ban/tai_ve_cac_mo_hinh.py --realesrgan
+python kich_ban/tai_ve_cac_mo_hinh.py --colorization
+python kich_ban/tai_ve_cac_mo_hinh.py --codeformer
 ```
 
 Các file chính:
@@ -797,7 +797,7 @@ này đã được gitignore.
 Ví dụ CLI đầy đủ (phục hồi + tô màu + upscale):
 
 ```bash
-python scripts/run_pipeline.py \
+python kich_ban/chay_quy_trinh.py \
   --input data/input/chan_dung.jpg \
   --output data/output/chan_dung_ai.png \
   --face-restore \
@@ -825,9 +825,9 @@ Lưu ý:
 - GFPGAN có thể làm khuôn mặt "trẻ hơn" hoặc thay đổi nét gốc nếu fidelity thấp.
 - Real-ESRGAN có thể tạo chi tiết không có trong ảnh; cần kiểm tra thủ công.
 - DeOldify cần cài riêng theo hướng dẫn của repo gốc và tải model colorize;
-  adapter trong `src/ai_models.py` chỉ hoạt động khi môi trường đã có DeOldify.
+  adapter trong `ma_nguon/cac_mo_hinh_ai.py` chỉ hoạt động khi môi trường đã có DeOldify.
 - CodeFormer cài từ source (`sczhou/CodeFormer`); tải weight bằng
-  `python scripts/download_models.py --codeformer` và chọn
+  `python kich_ban/tai_ve_cac_mo_hinh.py --codeformer` và chọn
   `--face-restore-engine codeformer`. Nếu chưa cài, hệ thống báo lỗi rõ ràng
   thay vì crash.
 - Màu do AI tạo chỉ là gợi ý; cần chỉnh tay màu da, quân phục, phù hiệu theo
@@ -835,7 +835,7 @@ Lưu ý:
 - Với PyTorch mới, dự án tự đặt `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` để nạp
   checkpoint GFPGAN/Real-ESRGAN cũ. Chỉ dùng model tải từ nguồn tin cậy.
 - Nếu `basicsr` báo thiếu `torchvision.transforms.functional_tensor`, chạy:
-  `python scripts\patch_basicsr.py`.
+  `python kich_ban\va_basicsr.py`.
 
 ## Xử lý sự cố
 
@@ -843,13 +843,13 @@ Lưu ý:
 |---|---|
 | `AttributeError: module 'cv2.dnn' has no attribute 'readNetFromCaffe'` | OpenCV 5 đã bỏ Caffe. Cài OpenCV 4.x: `pip install "opencv-python>=4.9,<5"` |
 | `KeyError: '__version__'` khi cài `basicsr` | Dùng Python 3.10/3.11, không dùng 3.13 |
-| Thiếu `torchvision.transforms.functional_tensor` | Chạy `python scripts\patch_basicsr.py` |
+| Thiếu `torchvision.transforms.functional_tensor` | Chạy `python kich_ban\va_basicsr.py` |
 | `Failed to remove contents in ... ~v2` | Cảnh báo vô hại; có thể xóa thủ công thư mục `~v2` trong `site-packages` |
-| Pip báo file bị khóa / `Access denied` | Đóng tiến trình đang dùng file, chạy `setup_ai.bat` để dùng cache trong dự án |
+| Pip báo file bị khóa / `Access denied` | Đóng tiến trình đang dùng file, chạy `cai_dat_ai.bat` để dùng cache trong dự án |
 | GFPGAN không tìm thấy khuôn mặt | Dùng ảnh chân dung rõ mặt, hoặc tắt `--face-restore` |
 | Màu da / quân phục sai | Giảm cường độ màu, bật `deoldify` nếu đã cài, hoặc chỉnh tay sau khi xuất |
 | Chạy CPU quá chậm | Cài PyTorch bản CUDA tương ứng; kiểm tra bằng `python -c "import torch; print(torch.cuda.is_available())"` |
-| Streamlit báo cổng đang dùng | Chạy `streamlit run app/streamlit_app.py --server.port 8502` |
+| Streamlit báo cổng đang dùng | Chạy `streamlit run giao_dien/ung_dung.py --server.port 8502` |
 | Ảnh kết quả quá nét | Giảm `--sharpen` xuống `0.2` hoặc tắt upscale AI |
 
 ## Kiểm thử
@@ -862,7 +862,7 @@ Kết quả hiện tại: **450/450 test pass** (20 subtests). Bộ test kiểm 
 lý, inpainting (kể cả FMM/Exemplar/Diffusion và IoU detection manual vs OpenCV),
 pipeline CPU, chế độ `--no-ai`, hậu kỳ, đo chất lượng, quy tắc màu, xuất bản in,
 xử lý hàng loạt, metadata/kiểm duyệt, preview HTML, thuật toán DIP tự cài,
-PSNR/SSIM/entropy, benchmark, việc thiếu model AI, CLI `run_manual.py`,
+PSNR/SSIM/entropy, benchmark, việc thiếu model AI, CLI `chay_thu_cong.py`,
 trang Streamlit pipeline 7 bước (kể cả vẽ nét màu), điều hướng trang,
 tích chập tách được và ma trận thưa của IBP (so với cách tính cũ, sai lệch < 1e-6).
 Nếu chưa cài OpenCV, một số test sẽ được bỏ qua thay vì báo lỗi.
@@ -891,7 +891,7 @@ python -m pip check
 - [x] Giao diện so sánh trước/sau bằng thanh trượt.
 - [x] Tích hợp GFPGAN / Real-ESRGAN qua adapter và tải model tự động.
 - [x] Hậu kỳ nâng cao: làm mượt màu, cân bằng trắng, làm nét có ngưỡng.
-- [x] Bộ lọc màu quân phục theo vùng mask (`color_rules.py`) + 10 preset binh chủng.
+- [x] Bộ lọc màu quân phục theo vùng mask (`cac_quy_tac_mau.py`) + 10 preset binh chủng.
 - [x] Tự phát hiện vùng hỏng (scratch/crack) và vá tự động.
 - [x] Xử lý hàng loạt (batch) kèm báo cáo JSON.
 - [x] Xuất PNG/TIFF/JPEG 300-600 DPI, nhúng profile màu ICC (`--icc-profile`).

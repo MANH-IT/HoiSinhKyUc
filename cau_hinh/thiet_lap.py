@@ -1,0 +1,28 @@
+from pathlib import Path
+
+GOC_DU_AN = Path(__file__).resolve().parents[1]
+THU_MUC_DU_LIEU = GOC_DU_AN / "data"
+THU_MUC_DAU_VAO = THU_MUC_DU_LIEU / "input"
+THU_MUC_DAU_RA = THU_MUC_DU_LIEU / "output"
+THU_MUC_MO_HINH = GOC_DU_AN / "models"
+
+MO_HINH_GFPGAN = THU_MUC_MO_HINH / "GFPGANv1.4.pth"
+MO_HINH_REALESRGAN = THU_MUC_MO_HINH / "RealESRGAN_x4plus.pth"
+MO_HINH_CODEFORMER = THU_MUC_MO_HINH / "codeformer.pth"
+
+THU_MUC_TO_MAU = THU_MUC_MO_HINH / "colorization"
+PROTOTXT_TO_MAU = THU_MUC_TO_MAU / "colorization_deploy_v2.prototxt"
+CAFFEMODEL_TO_MAU = THU_MUC_TO_MAU / "colorization_release_v2.caffemodel"
+DIEM_TO_MAU = THU_MUC_TO_MAU / "pts_in_hull.npy"
+
+KHU_NHIEU_MAC_DINH = "median"
+CUONG_DO_KHU_NHIEU_MAC_DINH = 3
+CLAHE_MAC_DINH = 2.0
+GAMMA_MAC_DINH = 1.08
+LAM_NET_MAC_DINH = 0.2
+BAN_KINH_LAM_NET_MAC_DINH = 1.5
+NGUONG_LAM_NET_MAC_DINH = 4.0
+MUOT_SAC_DO_MAC_DINH = 0.5
+CAN_BANG_TRANG_MAC_DINH = 0.0
+CUONG_DO_MAU_MAC_DINH = 0.95
+DO_BAO_HOA_MAU_MAC_DINH = 1.15

@@ -1,6 +1,6 @@
 {
  "anh": "data/samples/chan_dung_goc.png (388x515)",
- "do": "trung vi 5 lan, scripts/bench_speed.py",
+ "do": "trung vi 5 lan, kich_ban/do_toc_do.py",
  "truoc_commit": "2879aac (tich chap 2D)",
  "sau_commit": "29a7ec5 (tich chap tach duoc)",
  "truoc": {

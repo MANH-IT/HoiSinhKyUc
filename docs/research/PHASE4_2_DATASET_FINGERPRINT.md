@@ -10,9 +10,9 @@ High issue này được coi là **đã xử lý** vì đã có kiểm thử th�
 
 ## 2. Thiết kế fingerprint
 
-Module mới: `research/training/fingerprint.py:1`, `FINGERPRINT_VERSION = 1`.
+Module mới: `nghien_cuu/huan_luyen/dau_van_tay.py:1`, `PHIEN_BAN_DAU_VAN_TAY = 1`.
 
-Nguyên tắc chuẩn hóa (`canonical_json`/`hash_value`, `research/training/fingerprint.py:107`):
+Nguyên tắc chuẩn hóa (`json_chuan`/`gia_tri_ma_bam`, `nghien_cuu/huan_luyen/dau_van_tay.py:107`):
 
 - JSON được sort key, separator tối giản, `ensure_ascii=False`, `allow_nan=False`.
 - Bỏ field volatile `created_at`; timestamp tạo manifest không làm đổi fingerprint.
@@ -29,21 +29,21 @@ Các field fingerprint:
 | `split_hash` | `split` + `limit` + danh sách `sample_id` theo thứ tự selected |
 | `preprocessing_config_hash` | `profile`, `operations`, `seed`, `width`, `height`, `mode`, `engine_version`, `pillow_version` từ selected rows |
 | `data_config_hash` | `split`, `limit`, `require_provenance`, `metadata_filename`, `generated_dirname`, `lq_field`, `gt_field`, `mask_field`; cố tình không hash `root` |
-| `sampler_config_hash` | sampler type, `patch_size`, `batch_size`, `fixed_patch`, `seed` |
+| `ma_bam_cau_hinh_bo_lay_mau` | sampler type, `patch_size`, `batch_size`, `fixed_patch`, `seed` |
 | `format_version` | `1` |
 
-`PairDataset.from_config` lưu lại toàn bộ rows, selected rows và `DataConfig` để tạo fingerprint (`research/training/data_loader.py:149`). Với dataset in-memory không có manifest, fallback hash dtype/shape/bytes của `lq`, `gt`, `mask` theo từng sample; đây là cơ chế cho synthetic dataset và không thay thế manifest hash.
+`BoDuLieuCap.from_config` lưu lại toàn bộ rows, selected rows và `CauHinhDuLieu` để tạo fingerprint (`nghien_cuu/huan_luyen/bo_nap_du_lieu.py:149`). Với dataset in-memory không có manifest, fallback hash dtype/shape/bytes của `lq`, `gt`, `mask` theo từng sample; đây là cơ chế cho synthetic dataset và không thay thế manifest hash.
 
 ## 3. Metadata checkpoint mới
 
-`save_checkpoint` nhận thêm `integrity: Optional[Dict[str, Any]] = None` (`research/training/checkpoint.py:76`). Payload có key mới `integrity`; top-level `format` và `version` vẫn giữ nguyên (`hkr-phase4-checkpoint`, `1`) để không phá checkpoint cũ.
+`luu_diem_luu` nhận thêm `integrity: Optional[Dict[str, Any]] = None` (`nghien_cuu/huan_luyen/diem_luu.py:76`). Payload có key mới `integrity`; top-level `format` và `version` vẫn giữ nguyên (`hkr-phase4-checkpoint`, `1`) để không phá checkpoint cũ.
 
 Ví dụ từ tiny-overfit chạy ở temp path:
 
 ```json
 {
   "format_version": 1,
-  "dataset_kind": "SyntheticOverfitDataset",
+  "dataset_kind": "BoDuLieuQuaKhopTongHop",
   "dataset_manifest_hash": "7856287817d715cf702ef214cd70945fd1dd8eecd1cd8e4404bc0c6664f2d4ec",
   "dataset_version": "7856287817d715cf702ef214cd70945fd1dd8eecd1cd8e4404bc0c6664f2d4ec",
   "split_hash": "a04d28072800110fee83964da617c4c60190bc9e0fe87badcf2356f4aaff6a06",
@@ -52,59 +52,59 @@ Ví dụ từ tiny-overfit chạy ở temp path:
   "sample_count": 1,
   "split": "train",
   "metadata_filename": "metadata/samples.jsonl",
-  "sampler_config_hash": "4060a8071ab42a55afc8d752f077e6ae7c4835b23a3b228a9c55c3dd6247423a"
+  "ma_bam_cau_hinh_bo_lay_mau": "4060a8071ab42a55afc8d752f077e6ae7c4835b23a3b228a9c55c3dd6247423a"
 }
 ```
 
-`Trainer.save_checkpoint` luôn gọi `build_training_fingerprint(dataset, config, sampler=self.sampler)` (`research/training/trainer.py:60`). `load_checkpoint` trả thêm `integrity` và `integrity_status`.
+`Trainer.save_checkpoint` luôn gọi `dung_dau_van_tay_huan_luyen(dataset, config, sampler=self.sampler)` (`nghien_cuu/huan_luyen/bo_huan_luyen.py:60`). `tai_diem_luu` trả thêm `integrity` và `integrity_status`.
 
 ## 4. Chính sách resume và compatibility
 
-`load_checkpoint` nhận `expected_integrity` và `integrity_policy` (`research/training/checkpoint.py:129`); kiểm tra được thực hiện **trước khi ghi đè parameter**. `Trainer.load` mặc định `integrity_policy="strict"` (`research/training/trainer.py:166`).
+`tai_diem_luu` nhận `expected_integrity` và `integrity_policy` (`nghien_cuu/huan_luyen/diem_luu.py:129`); kiểm tra được thực hiện **trước khi ghi đè parameter**. `Trainer.load` mặc định `integrity_policy="strict"` (`nghien_cuu/huan_luyen/bo_huan_luyen.py:166`).
 
 | Policy | Hành vi |
 |---|---|
-| `strict` (mặc định) | Thiếu metadata, sai `format_version` hoặc mismatch → `CheckpointIntegrityError`; không mutate parameter |
+| `strict` (mặc định) | Thiếu metadata, sai `format_version` hoặc mismatch → `LoiToanVenDiemLuu`; không mutate parameter |
 | `legacy` | Thiếu metadata → `RuntimeWarning` `CHECKPOINT_INTEGRITY_MISSING` rồi tiếp tục; mismatch/version vẫn là lỗi |
 | `warn` | Thiếu/mismatch/version → `RuntimeWarning` rồi tiếp tục; dùng khi người dùng cố ý override |
 | `ignore` | Bỏ qua kiểm tra |
 
-Phân biệt rõ bằng `CheckpointIntegrityError.reason` (`missing`, `version`, `mismatch`) hoặc mã warning tương ứng. Checkpoint cũ không có key `integrity` vẫn đọc được qua `load_checkpoint(path, model=..., optimizer=...)` như trước, hoặc qua `Trainer.load(path, integrity_policy="legacy")` với warning tường minh. Không tự động ghi đè checkpoint cũ.
+Phân biệt rõ bằng `LoiToanVenDiemLuu.reason` (`missing`, `version`, `mismatch`) hoặc mã warning tương ứng. Checkpoint cũ không có key `integrity` vẫn đọc được qua `tai_diem_luu(path, model=..., optimizer=...)` như trước, hoặc qua `Trainer.load(path, integrity_policy="legacy")` với warning tường minh. Không tự động ghi đè checkpoint cũ.
 
 ## 5. Các file thay đổi
 
 | File | Thay đổi |
 |---|---|
-| `research/training/fingerprint.py` | Mới: canonicalization, path normalize, hash functions, `build_training_fingerprint` |
-| `research/training/data_loader.py` | `PairDataset` lưu manifest rows/selected rows/config, thêm `fingerprint()` |
-| `research/training/checkpoint.py` | Thêm `integrity` payload, `CheckpointIntegrityError`, policy check trước restore, trả `integrity_status` |
-| `research/training/trainer.py` | Save fingerprint vào checkpoint; load truyền expected fingerprint theo policy |
-| `research/training/__init__.py` | Export `CheckpointIntegrityError`, `build_training_fingerprint` |
-| `tests/test_research_training_fingerprint.py` | Mới: 11 test cho fingerprint, mismatch, legacy, strict resume |
+| `nghien_cuu/huan_luyen/dau_van_tay.py` | Mới: canonicalization, path normalize, hash functions, `dung_dau_van_tay_huan_luyen` |
+| `nghien_cuu/huan_luyen/bo_nap_du_lieu.py` | `BoDuLieuCap` lưu manifest rows/selected rows/config, thêm `fingerprint()` |
+| `nghien_cuu/huan_luyen/diem_luu.py` | Thêm `integrity` payload, `LoiToanVenDiemLuu`, policy check trước restore, trả `integrity_status` |
+| `nghien_cuu/huan_luyen/bo_huan_luyen.py` | Save fingerprint vào checkpoint; load truyền expected fingerprint theo policy |
+| `nghien_cuu/huan_luyen/__init__.py` | Export `LoiToanVenDiemLuu`, `dung_dau_van_tay_huan_luyen` |
+| `kiem_thu/test_nghien_cuu_huan_luyen_dau_van_tay.py` | Mới: 11 test cho fingerprint, mismatch, legacy, strict resume |
 | `docs/research/PHASE4_2_DATASET_FINGERPRINT.md` | Báo cáo này |
 
 Không sửa source HKR-Net, không sửa test cũ, không thêm PyTorch/pretrained/network, không xóa/ghi đè dataset/checkpoint/thí nghiệm, không commit/push.
 
 ## 6. Test cases và kết quả
 
-`tests/test_research_training_fingerprint.py` — `11 passed`:
+`kiem_thu/test_nghien_cuu_huan_luyen_dau_van_tay.py` — `11 passed`:
 
-1. `canonical_json` bỏ thứ tự key và field `created_at`.
+1. `json_chuan` bỏ thứ tự key và field `created_at`.
 2. Path normalize ổn định giữa `\\`, `/`, `./`, absolute path có `generated`, drive `D:`.
 3. Cùng manifest cho cùng fingerprint; đổi thứ tự key không đổi; đổi `source_id` làm `dataset_manifest_hash` đổi.
 4. Đổi split làm `split_hash` đổi; đổi `profile`/`operations` làm `preprocessing_config_hash` đổi.
-5. Resume cùng fingerprint: `integrity_status=ok`, payload integrity khớp `build_training_fingerprint`.
-6. Dataset khác fingerprint: `CheckpointIntegrityError.reason=mismatch`, parameter replica không bị mutate.
+5. Resume cùng fingerprint: `integrity_status=ok`, payload integrity khớp `dung_dau_van_tay_huan_luyen`.
+6. Dataset khác fingerprint: `LoiToanVenDiemLuu.reason=mismatch`, parameter replica không bị mutate.
 7. Đổi `patch_size` trong sampler config → mismatch bị từ chối.
 8. Checkpoint cũ thiếu integrity: strict báo `missing`; `legacy` cảnh báo rồi restore đúng state.
-9. Đường đi thật `PairDataset → Trainer → checkpoint → resume`: cùng manifest OK, đổi manifest bị từ chối.
+9. Đường đi thật `BoDuLieuCap → Trainer → checkpoint → resume`: cùng manifest OK, đổi manifest bị từ chối.
 10. Save/load trọn vẹn: parameters, optimizer state, RNG, history, step/epoch và integrity đều được giữ.
 11. Strict Resume regression với integrity: params/optimizer/RNG/loss trajectory khớp chính xác.
 
 Regression:
 
 ```text
-PYTHONDONTWRITEBYTECODE=1 python3 -B -m pytest -q -p no:cacheprovider tests/test_research_training_fingerprint.py
+PYTHONDONTWRITEBYTECODE=1 python3 -B -m pytest -q -p no:cacheprovider kiem_thu/test_nghien_cuu_huan_luyen_dau_van_tay.py
 11 passed in 1.62s
 
 PYTHONDONTWRITEBYTECODE=1 python3 -B -m pytest -q -p no:cacheprovider tests/test_research_training_*.py
@@ -125,7 +125,7 @@ Script ngoài repo `/tmp/opencode/phase4_audit_repro.py` được chạy lại s
 Tiny-overfit chạy ở temp path, không ghi đè artifact cũ:
 
 ```text
-PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/phase4_tiny_overfit.py \
+PYTHONDONTWRITEBYTECODE=1 python3 -B kich_ban/qua_khop_rat_nho_giai_doan4.py \
   --output-root /tmp/opencode/phase4_2_tiny \
   --report /tmp/opencode/phase4_2_tiny_overfit.json
 
@@ -150,39 +150,39 @@ Trước và sau đều HEAD `3ae6ea39425f9ca6ab42cb4e387cf210aaff4547`; `git di
 ```text
  M .gitignore
 ?? docs/research/
-?? research/
-?? scripts/benchmark_phase1.py
-?? scripts/benchmark_phase2.py
-?? scripts/benchmark_phase3.py
-?? scripts/phase2_generate.py
-?? scripts/phase2_inspect.py
-?? scripts/phase2_prepare_storage.py
-?? scripts/phase4_tiny_overfit.py
-?? tests/test_research_bilateral.py
-?? tests/test_research_color.py
-?? tests/test_research_dataset_analysis.py
-?? tests/test_research_dataset_degradation.py
-?? tests/test_research_dataset_ingest.py
-?? tests/test_research_dataset_pipeline.py
-?? tests/test_research_dataset_split.py
-?? tests/test_research_dataset_validation.py
-?? tests/test_research_gamma.py
-?? tests/test_research_hkr_net.py
-?? tests/test_research_integration.py
-?? tests/test_research_noise.py
-?? tests/test_research_reference.py
-?? tests/test_research_sharpen.py
-?? tests/test_research_training_checkpoint.py
-?? tests/test_research_training_data_loader.py
-?? tests/test_research_training_experiment.py
-?? tests/test_research_training_fingerprint.py
-?? tests/test_research_training_losses.py
-?? tests/test_research_training_optimizers.py
-?? tests/test_research_training_patch_sampler.py
-?? tests/test_research_training_trainer.py
+?? nghien_cuu/
+?? kich_ban/danh_gia_giai_doan1.py
+?? kich_ban/danh_gia_giai_doan2.py
+?? kich_ban/danh_gia_giai_doan3.py
+?? kich_ban/sinh_giai_doan2.py
+?? kich_ban/kiem_tra_giai_doan2.py
+?? kich_ban/luu_tru_chuan_bi_giai_doan2.py
+?? kich_ban/qua_khop_rat_nho_giai_doan4.py
+?? kiem_thu/test_nghien_cuu_song_phuong.py
+?? kiem_thu/test_nghien_cuu_mau.py
+?? kiem_thu/test_nghien_cuu_bo_du_lieu_phan_tich.py
+?? kiem_thu/test_nghien_cuu_bo_du_lieu_suy_giam.py
+?? kiem_thu/test_nghien_cuu_bo_du_lieu_nap.py
+?? kiem_thu/test_nghien_cuu_bo_du_lieu_quy_trinh.py
+?? kiem_thu/test_nghien_cuu_bo_du_lieu_chia.py
+?? kiem_thu/test_nghien_cuu_bo_du_lieu_kiem_dinh.py
+?? kiem_thu/test_nghien_cuu_gamma.py
+?? kiem_thu/test_nghien_cuu_hkr_net.py
+?? kiem_thu/test_nghien_cuu_tich_hop.py
+?? kiem_thu/test_nghien_cuu_nhieu.py
+?? kiem_thu/test_nghien_cuu_tham_chieu.py
+?? kiem_thu/test_nghien_cuu_lam_net.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_diem_luu.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_bo_nap_du_lieu.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_thi_nghiem.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_dau_van_tay.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_ham_mat_mat.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_bo_toi_uu.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_bo_lay_mau_manh.py
+?? kiem_thu/test_nghien_cuu_huan_luyen_bo_huan_luyen.py
 ```
 
-Các file mới của Phase 4.2 nằm trong các thư mục untracked ở trên: `research/training/fingerprint.py`, `tests/test_research_training_fingerprint.py`, `docs/research/PHASE4_2_DATASET_FINGERPRINT.md`.
+Các file mới của Phase 4.2 nằm trong các thư mục untracked ở trên: `nghien_cuu/huan_luyen/dau_van_tay.py`, `kiem_thu/test_nghien_cuu_huan_luyen_dau_van_tay.py`, `docs/research/PHASE4_2_DATASET_FINGERPRINT.md`.
 
 ## 9. Những giới hạn còn lại
 
@@ -190,8 +190,8 @@ Các file mới của Phase 4.2 nằm trong các thư mục untracked ở trên:
 - `created_at` bị loại cố tình; hai manifest chỉ khác timestamp nhưng các field nội dung khác không đổi thì vẫn cùng fingerprint.
 - Absolute path được chuẩn hóa theo segment `generated` hoặc `root/generated`; nên giữ filename tương đối trong manifest và tránh custom generated dirname lạ.
 - Checkpoint cũ cần `integrity_policy="legacy"` hoặc `"warn"` để load qua `Trainer.load`; mặc định là `strict`.
-- Generic in-memory fingerprint hash bytes của từng sample; có thể tốn CPU với dataset lớn, nên dùng `PairDataset` cho Manifest thật.
-- Các warning khác của Phase 4.1 (M1–M4, L1–L5) nằm ngoài phạm vi Phase 4.2 và chưa xử lý; đặc biệt config mismatch trong `Trainer.load` vẫn được kiểm tra sau khi `load_checkpoint` đọc state.
+- Generic in-memory fingerprint hash bytes của từng sample; có thể tốn CPU với dataset lớn, nên dùng `BoDuLieuCap` cho Manifest thật.
+- Các warning khác của Phase 4.1 (M1–M4, L1–L5) nằm ngoài phạm vi Phase 4.2 và chưa xử lý; đặc biệt config mismatch trong `Trainer.load` vẫn được kiểm tra sau khi `tai_diem_luu` đọc state.
 
 ## 10. Kết luận
 

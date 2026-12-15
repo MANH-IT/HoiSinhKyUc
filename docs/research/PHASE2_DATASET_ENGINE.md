@@ -12,22 +12,22 @@ Cấu trúc code:
 
 | Module | Vai trò |
 |---|---|
-| `research/datasets/config.py` | Engine version, profile ranges, seed derivation, storage dirs |
-| `research/datasets/ingest.py` | Scan/load ảnh, corrupt/empty/duplicate/collision checks, source manifest |
-| `research/datasets/manifest.py` | JSON/JSONL IO, sample metadata schema, timestamp |
-| `research/datasets/split.py` | Split theo `source_id`, seed, ratio proposal, leakage guard |
-| `research/datasets/degradation.py` | Noise, blur, scratches, missing mask, fading, JPEG, resolution |
-| `research/datasets/pipeline.py` | Sampling params, random order, compose, generate pair/dataset |
-| `research/datasets/validation.py` | Validate manifest, metadata, pair, mask, split, seed |
-| `research/datasets/analysis.py` | Synthetic degradation statistics |
-| `research/datasets/visualization.py` | Clean/degraded/mask comparison sheet |
+| `nghien_cuu/bo_du_lieu/cau_hinh.py` | Engine version, profile ranges, seed derivation, storage dirs |
+| `nghien_cuu/bo_du_lieu/nap.py` | Scan/load ảnh, corrupt/empty/duplicate/collision checks, source manifest |
+| `nghien_cuu/bo_du_lieu/manifest.py` | JSON/JSONL IO, sample metadata schema, timestamp |
+| `nghien_cuu/bo_du_lieu/chia.py` | Split theo `source_id`, seed, ratio proposal, leakage guard |
+| `nghien_cuu/bo_du_lieu/suy_giam.py` | Noise, blur, scratches, missing mask, fading, JPEG, resolution |
+| `nghien_cuu/bo_du_lieu/quy_trinh.py` | Sampling params, random order, compose, generate pair/dataset |
+| `nghien_cuu/bo_du_lieu/kiem_dinh.py` | Validate manifest, metadata, pair, mask, split, seed |
+| `nghien_cuu/bo_du_lieu/phan_tich.py` | Synthetic degradation statistics |
+| `nghien_cuu/bo_du_lieu/truc_quan_hoa.py` | Clean/degraded/mask comparison sheet |
 
 Engine tái sử dụng Phase 1 thay vì copy:
 
-- `research.dip._common`: `validate`, `to_float_levels`, `from_levels`.
-- `research.dip.filters`: `gaussian_kernel`, `blur_levels`.
-- `research.dip.gamma`: `gamma_correct`.
-- Không dùng `bilateral_filter` hay `unsharp_mask` làm degradation vì chúng là restoration primitives.
+- `nghien_cuu.dip._chung`: `validate`, `sang_cac_muc_do_thuc`, `tu_cac_muc_do`.
+- `nghien_cuu.dip.bo_loc`: `nhan_gauss`, `cac_muc_do_lam_mo`.
+- `nghien_cuu.dip.gamma`: `dung_gamma`.
+- Không dùng `loc_song_phuong` hay `mat_na_unsharp` làm degradation vì chúng là restoration primitives.
 
 ## 2. Data sources
 
@@ -61,7 +61,7 @@ Tỷ lệ không cố định cứng; engine đề xuất theo số ảnh nguồ
 | `10..49` | `0.70 / 0.15 / 0.15` | Dataset trung bình |
 | `>= 50` | `0.80 / 0.10 / 0.10` | Dataset đủ lớn hơn |
 
-Có thể override bằng `--split-ratios` dạng JSON. `allocate_counts` đảm bảo tổng số ảnh đúng bằng `count`, không âm và không vượt quá số source.
+Có thể override bằng `--split-ratios` dạng JSON. `cap_phat_cac_so_luong` đảm bảo tổng số ảnh đúng bằng `count`, không âm và không vượt quá số source.
 
 ## 4. Degradation models
 
@@ -82,7 +82,7 @@ I_noisy = clip(I + ε),  ε ~ N(0, sigma²)
 I_blur = G_sigma * I
 ```
 
-- Dùng lại `research.dip.filters.blur_levels` và `gaussian_kernel`.
+- Dùng lại `nghien_cuu.dip.bo_loc.cac_muc_do_lam_mo` và `nhan_gauss`.
 - `radius = max(1, ceil(3 * sigma))` được ghi vào metadata để tái lập.
 
 ### C. Scratches
@@ -96,7 +96,7 @@ I_blur = G_sigma * I
 - Mỗi vùng là polygon không đều được tạo từ bán kính tương đương diện tích và nhiễu bán kính theo `irregularity`.
 - `count`, `area_range`, `irregularity_range`, `fill_level` được ghi rõ.
 - Mask semantics: `0 = intact`, `255 = damaged`.
-- `apply_missing_mask` trộn ảnh gốc và fill level theo `alpha = mask / 255`.
+- `ap_dung_mat_na_thieu` trộn ảnh gốc và fill level theo `alpha = mask / 255`.
 
 ### E. Fading / contrast
 
@@ -106,7 +106,7 @@ I_2 = I_1 * brightness
 I_3 = (I_2 / 255) ^ gamma
 ```
 
-Bước gamma dùng lại `research.dip.gamma.gamma_correct` theo convention forward gamma của Phase 1. Không dùng inverse gamma của `src/preprocessing.py`.
+Bước gamma dùng lại `nghien_cuu.dip.gamma.dung_gamma` theo convention forward gamma của Phase 1. Không dùng inverse gamma của `ma_nguon/tien_xu_ly.py`.
 
 ### F. JPEG compression
 
@@ -126,7 +126,7 @@ I_out  = resize(I_down, (W, H), up_filter)
 
 ## 5. Parameter ranges
 
-Ba profile được định nghĩa trong `research/datasets/config.py`. Đây là synthetic profiles, không phải phân loại ảnh lịch sử thực tế.
+Ba profile được định nghĩa trong `nghien_cuu/bo_du_lieu/cau_hinh.py`. Đây là synthetic profiles, không phải phân loại ảnh lịch sử thực tế.
 
 | Operation | Mild | Moderate | Severe |
 |---|---|---|---|
@@ -172,7 +172,7 @@ Không ghi thông tin cá nhân không cần thiết. Khi source image còn, sam
 
 ## 7. Storage
 
-Cấu trúc do `scripts/phase2_prepare_storage.py` tạo:
+Cấu trúc do `kich_ban/luu_tru_chuan_bi_giai_doan2.py` tạo:
 
 ```text
 research_data/
@@ -193,13 +193,13 @@ research_data/
 Lệnh chuẩn bị:
 
 ```bash
-python3 scripts/phase2_prepare_storage.py --root research_data
+python3 kich_ban/luu_tru_chuan_bi_giai_doan2.py --root research_data
 ```
 
 Lệnh sinh dataset từ ảnh người dùng cung cấp:
 
 ```bash
-python3 scripts/phase2_generate.py \
+python3 kich_ban/sinh_giai_doan2.py \
   --source-dir research_data/source \
   --output-root research_data \
   --profile moderate \
@@ -213,20 +213,20 @@ python3 scripts/phase2_generate.py \
 Lệnh kiểm tra trực quan:
 
 ```bash
-python3 scripts/phase2_inspect.py --output-root research_data --limit 8
+python3 kich_ban/kiem_tra_giai_doan2.py --output-root research_data --limit 8
 ```
 
 ## 8. Validation
 
-`validate_dataset(output_root)` trả `{ok, errors, warnings, checks}` và kiểm tra:
+`xac_thuc_bo_du_lieu(output_root)` trả `{ok, errors, warnings, checks}` và kiểm tra:
 
 - Source manifest fields, duplicate `source_id`, duplicate path, file tồn tại.
 - Sample metadata fields, duplicate `sample_id`.
 - Profile tồn tại, operation hợp lệ, params nằm trong range.
-- `op.seed == derive_seed(sample.seed, op.name, op.seed_index)`.
+- `op.seed == suy_ra_hat_giong(sample.seed, op.name, op.seed_index)`.
 - File clean/degraded tồn tại, đọc được, đúng shape/channels/dtype/range.
 - Mask cùng kích thước, `uint8`, `0/255`; giá trị trung gian chỉ là warning.
-- Split không leakage, sample split khớp `split_index`.
+- Split không leakage, sample split khớp `chia_chi_so`.
 
 Validation là gate trước Phase 3; nghiệm thu bằng test và benchmark đều có `validation_ok = true`.
 
@@ -246,12 +246,12 @@ Kết quả: `243 passed in 6.48s`.
 
 File test Phase 2:
 
-- `tests/test_research_dataset_ingest.py`
-- `tests/test_research_dataset_split.py`
-- `tests/test_research_dataset_degradation.py`
-- `tests/test_research_dataset_pipeline.py`
-- `tests/test_research_dataset_validation.py`
-- `tests/test_research_dataset_analysis.py`
+- `kiem_thu/test_nghien_cuu_bo_du_lieu_nap.py`
+- `kiem_thu/test_nghien_cuu_bo_du_lieu_chia.py`
+- `kiem_thu/test_nghien_cuu_bo_du_lieu_suy_giam.py`
+- `kiem_thu/test_nghien_cuu_bo_du_lieu_quy_trinh.py`
+- `kiem_thu/test_nghien_cuu_bo_du_lieu_kiem_dinh.py`
+- `kiem_thu/test_nghien_cuu_bo_du_lieu_phan_tich.py`
 
 Test dùng `tempfile` và ảnh synthetic tự tạo. Không mock phép toán degradation; kiểm tra output thật, seed thật, file thật.
 
@@ -260,7 +260,7 @@ Test dùng `tempfile` và ảnh synthetic tự tạo. Không mock phép toán de
 Lệnh tái tạo:
 
 ```bash
-python3 scripts/benchmark_phase2.py \
+python3 kich_ban/danh_gia_giai_doan2.py \
   --output docs/research/phase2_benchmark.json \
   --repeat 3
 ```
@@ -300,7 +300,7 @@ Benchmark chỉ đo engine trên synthetic data trong temp; không phải số l
 
 ## 12. Future work
 
-1. Nhận dataset có license/consent rõ từ người dùng, chạy `phase2_generate.py` với giới hạn nhỏ trước.
+1. Nhận dataset có license/consent rõ từ người dùng, chạy `sinh_giai_doan2.py` với giới hạn nhỏ trước.
 2. Review `provenance_unknown` và loại bỏ duplicate trước khi training.
 3. Implement patch extraction có seed nhưng split vẫn theo source image.
 4. Implement metrics tự cài PSNR/SSIM/MAE/MSE/entropy ở Phase evaluation.

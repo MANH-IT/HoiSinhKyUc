@@ -52,10 +52,10 @@ RGB [B,3,H,W]
 Shallow Conv-ReLU [B,C,H,W] ─────────────── skip0
       │
       ▼
-Encoder0: stride-2 Conv + ResidualBlock [B,2C,H/2,W/2] ─ skip1
+Encoder0: stride-2 Conv + KhoiPhanDu [B,2C,H/2,W/2] ─ skip1
       │
       ▼
-Encoder1: stride-2 Conv + ResidualBlock [B,4C,H/4,W/4]
+Encoder1: stride-2 Conv + KhoiPhanDu [B,4C,H/4,W/4]
       │
       ▼
 Bottleneck ResidualBlocks [B,4C,H/4,W/4]
@@ -64,10 +64,10 @@ Bottleneck ResidualBlocks [B,4C,H/4,W/4]
 Spatial Attention [B,4C,H/4,W/4]
       │
       ▼
-Nearest interp → concat(skip1) → Decoder Conv + ResidualBlock [B,2C,H/2,W/2]
+Nearest interp → concat(skip1) → Decoder Conv + KhoiPhanDu [B,2C,H/2,W/2]
       │
       ▼
-Nearest interp → concat(skip0) → Decoder Conv + ResidualBlock [B,C,H,W]
+Nearest interp → concat(skip0) → Decoder Conv + KhoiPhanDu [B,C,H,W]
       │
       ▼
 Head Conv [B,3,H,W] → residual_scale → I_in + residual → clip → I_out
@@ -110,7 +110,7 @@ Upsample dùng nearest-neighbor interpolation có backward bằng scatter-add. V
 
 ## 5. Giải thích từng module
 
-### `research/models/hkr_net/config.py`
+### `nghien_cuu/mo_hinh/hkr_net/cau_hinh.py`
 
 `HKRNetConfig` là frozen dataclass, validate:
 
@@ -124,26 +124,26 @@ Upsample dùng nearest-neighbor interpolation có backward bằng scatter-add. V
 
 `to_dict()` trả config dễ ghi vào artifact hoặc checkpoint sau này.
 
-### `research/models/hkr_net/core.py`
+### `nghien_cuu/mo_hinh/hkr_net/loi.py`
 
 Autograd tối giản gồm:
 
 - `Tensor`: data dtype `float32`, grad, parent graph, `backward()`.
 - `Parameter`: `Tensor` có `requires_grad=True`.
 - `Module.parameters()`: thu thập parameter đệ quy, kể cả list lồng nhau.
-- Phép toán: `+`, `-`, `*`, `relu`, `sigmoid`, `clip`, `sum`, `mean`, `concatenate`, `conv2d`, `interpolate_nearest`.
+- Phép toán: `+`, `-`, `*`, `relu`, `sigmoid`, `clip`, `sum`, `mean`, `concatenate`, `conv2d`, `noi_suy_gan_nhat`.
 - `conv2d` dùng im2col với stride/padding và backward cho input, weight, bias.
 - `backward()` xây topological order trước khi đẩy gradient, nên xử lý đúng các node có nhiều đường dẫn.
 
-### `research/models/hkr_net/blocks.py`
+### `nghien_cuu/mo_hinh/hkr_net/cac_khoi.py`
 
 - `Conv2d`: He-normal init `N(0, sqrt(2/(C_in·k²)))`, bias zero, lưu `last_output_shape` để ước lượng FLOPs và activation bytes.
-- `ConvReLU`: convolution + ReLU cho shallow feature.
-- `ResidualBlock`: `Conv → ReLU → Conv`, cộng residual rồi ReLU. Không dùng BatchNorm để tránh state training/inference và giảm bộ nhớ.
+- `ReluTichChap`: convolution + ReLU cho shallow feature.
+- `KhoiPhanDu`: `Conv → ReLU → Conv`, cộng residual rồi ReLU. Không dùng BatchNorm để tránh state training/inference và giảm bộ nhớ.
 
-### `research/models/hkr_net/attention.py`
+### `nghien_cuu/mo_hinh/hkr_net/chu_y.py`
 
-`SpatialAttention` tạo một score map `B×1×H×W` bằng conv `1×1`, qua sigmoid rồi nhân với feature map:
+`ChuYKhongGian` tạo một score map `B×1×H×W` bằng conv `1×1`, qua sigmoid rồi nhân với feature map:
 
 ```text
 A = σ(W_att * X)
@@ -152,11 +152,11 @@ X' = A ⊙ X
 
 Đây là attention đơn giản, học được từ random init. Chỉ đặt ở bottleneck để kiểm soát chi phí và tránh lan truyền attention không ổn định khi chưa training.
 
-### `research/models/hkr_net/architecture.py`
+### `nghien_cuu/mo_hinh/hkr_net/kien_truc.py`
 
 - `HKRNet`: assemble shallow encoder, bottleneck, attention, decoder, head.
 - `forward()`: validate input RGB NCHW, finite, mask consistency, apply residual reconstruction.
-- `model_summary()`: chạy forward thật trên input giả, trả shape, parameter count, FLOPs, parameter bytes, activation bytes và engine name.
+- `tom_tat_mo_hinh()`: chạy forward thật trên input giả, trả shape, parameter count, FLOPs, parameter bytes, activation bytes và engine name.
 
 ## 6. Công thức toán học
 
@@ -182,7 +182,7 @@ X_att = A ⊙ X
 Decoder concat:
 
 ```text
-D_l = ResidualBlock(Conv(Concat(Upsample(F_{l+1}), Skip_l)))
+D_l = KhoiPhanDu(Conv(Concat(Upsample(F_{l+1}), Skip_l)))
 ```
 
 Output:
@@ -216,7 +216,7 @@ Parameter count nhỏ hơn mô hình restoration thông thường nhưng đủ �
 
 ## 8. Memory estimation
 
-Ước lượng analytic trong `model_summary` với input `1×3×64×64`:
+Ước lượng analytic trong `tom_tat_mo_hinh` với input `1×3×64×64`:
 
 | Hạng mục | Giá trị |
 |---|---:|
@@ -245,7 +245,7 @@ Kết luận thực tế: CPU có thể chạy smoke, nhưng pure NumPy im2col k
 
 ## 9. Computational complexity
 
-`model_summary` ước lượng FLOPs = `2 × MACs` cho mọi conv:
+`tom_tat_mo_hinh` ước lượng FLOPs = `2 × MACs` cho mọi conv:
 
 ```text
 MACs = B · C_out · C_in · k_h · k_w · H_out · W_out
@@ -305,23 +305,23 @@ Lý do không dùng thiết kế lớn hơn:
 
 Package:
 
-- `research/models/__init__.py`
-- `research/models/hkr_net/__init__.py`
-- `research/models/hkr_net/config.py`
-- `research/models/hkr_net/core.py`
-- `research/models/hkr_net/blocks.py`
-- `research/models/hkr_net/attention.py`
-- `research/models/hkr_net/architecture.py`
+- `nghien_cuu/mo_hinh/__init__.py`
+- `nghien_cuu/mo_hinh/hkr_net/__init__.py`
+- `nghien_cuu/mo_hinh/hkr_net/cau_hinh.py`
+- `nghien_cuu/mo_hinh/hkr_net/loi.py`
+- `nghien_cuu/mo_hinh/hkr_net/cac_khoi.py`
+- `nghien_cuu/mo_hinh/hkr_net/chu_y.py`
+- `nghien_cuu/mo_hinh/hkr_net/kien_truc.py`
 
 Script và artifact:
 
-- `scripts/benchmark_phase3.py`
+- `kich_ban/danh_gia_giai_doan3.py`
 - `docs/research/phase3_benchmark.json`
 - `docs/research/PHASE3_HKR_NET.md`
 
 Test:
 
-- `tests/test_research_hkr_net.py`
+- `kiem_thu/test_nghien_cuu_hkr_net.py`
 
 Lệnh đã chạy:
 
@@ -334,5 +334,5 @@ Kết quả: `258 passed, 3 subtests passed in 6.41s`.
 Lệnh tái tạo benchmark:
 
 ```bash
-python3 scripts/benchmark_phase3.py --output docs/research/phase3_benchmark.json --repeat 3
+python3 kich_ban/danh_gia_giai_doan3.py --output docs/research/phase3_benchmark.json --repeat 3
 ```

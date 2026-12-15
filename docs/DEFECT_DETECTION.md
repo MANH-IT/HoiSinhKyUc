@@ -2,7 +2,7 @@
 
 ## 1. Mục tiêu
 
-GĐ3 cải thiện `detect_defects()` để không chỉ dựa vào ngưỡng xám cố định,
+GĐ3 cải thiện `phat_hien_cac_khuyet_diem()` để không chỉ dựa vào ngưỡng xám cố định,
 bổ sung lọc theo connected components, tương phản cục bộ, và cho phép người
 dùng chỉnh sửa mask trước khi inpainting. Mục tiêu là tăng khả năng phát hiện
 vết xước, vết rách, đốm bụi tout vẫn tránh nhầm mắt, tóc, lông mày, nếp nhăn
@@ -27,11 +27,11 @@ Pipeline phát hiện khuyết điểm:
 
 Các thành phần:
 
-- `mask_from_dark_defects`: phát hiện pixel tối. Có chế độ thích nghi theo
+- `mat_na_tu_cac_khuyet_diem_toi`: phát hiện pixel tối. Có chế độ thích nghi theo
   local mean, kèm ràng buộc pixel phải tối hơn nền và không quá sáng.
-- `mask_from_light_defects`: phát hiện pixel sáng theo nguyên lý tương tự.
-- `detect_scratches`: dùng black-hat morphology với kernel chữ nhật.
-- `detect_defects`: gộp ba nguồn trên, lọc connected components, giãn nở.
+- `mat_na_tu_cac_khuyet_diem_sang`: phát hiện pixel sáng theo nguyên lý tương tự.
+- `phat_hien_cac_vet_xuoc`: dùng black-hat morphology với kernel chữ nhật.
+- `phat_hien_cac_khuyet_diem`: gộp ba nguồn trên, lọc connected components, giãn nở.
 
 ## 3. Đặc trưng connected components
 
@@ -86,9 +86,9 @@ confidence(component) = min(1.0, local_contrast / 64.0)
 
 ## 5. Kết quả trả về
 
-`detect_defects(..., return_details=False)` trả mask nhị phân.
+`phat_hien_cac_khuyet_diem(..., return_details=False)` trả mask nhị phân.
 
-`detect_defects_detail(...)` trả dictionary:
+`phat_hien_chi_tiet_khuyet_diem(...)` trả dictionary:
 
 - `mask`: mask nhị phân đã chuẩn hóa (0/255).
 - `confidence_map`: bản đồ độ tin cậy heuristic.
@@ -98,12 +98,12 @@ confidence(component) = min(1.0, local_contrast / 64.0)
 
 Các hàm hỗ trợ:
 
-- `normalize_mask`: chuẩn hóa mask và kiểm tra kích thước.
-- `mask_statistics`: thống kê mask.
-- `segmentation_metrics` / `defect_metrics` / `compute_defect_metrics` /
-  `mask_metrics`: Precision, Recall, F1, IoU, Accuracy.
-- `merge_masks`: gộp mask tự động và mask chỉnh tay.
-- `apply_brush`: vẽ/xóa vùng trên mask.
+- `chuan_hoa_mat_na`: chuẩn hóa mask và kiểm tra kích thước.
+- `thong_ke_mat_na`: thống kê mask.
+- `cac_chi_so_do_phan_doan` / `cac_chi_so_do_khuyet_diem` / `tinh_cac_chi_so_do_khuyet_diem` /
+  `cac_chi_so_do_mat_na`: Precision, Recall, F1, IoU, Accuracy.
+- `gop_cac_mat_na`: gộp mask tự động và mask chỉnh tay.
+- `ap_dung_co_ve`: vẽ/xóa vùng trên mask.
 
 ## 6. Chỉnh sửa mask thủ công
 
@@ -127,7 +127,7 @@ thước bị từ chối.
 Kết quả test:
 
 - Trước GĐ3: 118/118 test pass.
-- Sau GĐ3: 153/153 test pass (đã thêm `test_defect_detection.py`).
+- Sau GĐ3: 153/153 test pass (đã thêm `test_phat_hien_khuyet_diem.py`).
 
 Các trường hợp kiểm thử:
 
@@ -142,7 +142,7 @@ Các trường hợp kiểm thử:
 
 ## 8. Kết quả thực nghiệm trên dữ liệu tổng hợp
 
-Bộ dữ liệu: `scripts/generate_defect_dataset.py` tạo 10 ảnh 128×128, mỗi ảnh
+Bộ dữ liệu: `kich_ban/sinh_bo_du_lieu_khuyet_diem.py` tạo 10 ảnh 128×128, mỗi ảnh
 có vết xước, đốm bụi và một vùng tối tự nhiên không thuộc ground truth. Kết quả
 phát hiện với `dilate=0`, `min_area=8`, `sensitivity=1.0`:
 
@@ -172,9 +172,9 @@ Chi tiết ablation và kết quả thực nghiệm ở `docs/DEFECT_DETECTION_E
 
 ## 11. File liên quan
 
-- `src/inpainting.py`
-- `app/streamlit_app.py`
-- `components/mask_editor/`
-- `tests/test_defect_detection.py`
-- `scripts/generate_defect_dataset.py`
+- `ma_nguon/va_anh.py`
+- `giao_dien/ung_dung.py`
+- `thanh_phan/trinh_sua_mat_na/`
+- `kiem_thu/test_phat_hien_khuyet_diem.py`
+- `kich_ban/sinh_bo_du_lieu_khuyet_diem.py`
 - `docs/DEFECT_DETECTION.md`

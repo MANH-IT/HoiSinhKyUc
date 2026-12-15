@@ -9,7 +9,7 @@
     "torchvision_available": false,
     "cuda_runtime_available": false,
     "nvidia_smi": "NVIDIA GeForce RTX 3050 Laptop GPU, 4096 MiB, 610.62",
-    "engine": "research.models.hkr_net, pure NumPy autograd"
+    "engine": "nghien_cuu.mo_hinh.hkr_net, pure NumPy autograd"
   },
   "config": {
     "base_channels": 16,

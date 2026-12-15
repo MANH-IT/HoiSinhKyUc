@@ -42,23 +42,23 @@ Kết quả:
 
 | Thuộc tính | Giá trị mặc định | Nguồn |
 | --- | --- | --- |
-| Denoise | `median`, strength 3 | `src/pipeline.py:38-39`, `config/settings.py:18-19` |
-| DIP backend | `opencv` (có thể chọn `manual`) | `src/pipeline.py:40`, `scripts/cli_common.py:28-33` |
-| CLAHE / gamma | 2.0 / 1.08 | `src/pipeline.py:42-43`, `config/settings.py:20-21` |
-| Sharpen | 0.2, radius 1.5, threshold 4.0 | `src/pipeline.py:62-64`, `config/settings.py:22-24` |
-| Upscale | 1 (CLI); UI mặc định 2 | `src/pipeline.py:61`, `app/streamlit_app.py:88-92` |
-| Face restore | `False` (CLI), **`True` (UI)** | `src/pipeline.py:67`, `app/streamlit_app.py:173-177` |
-| Colorize | `False` (CLI), **`True` (UI, engine `caffe`)** | `src/pipeline.py:70-71`, `app/streamlit_app.py:196-206` |
-| AI upscale | `False` (CLI), mặc định theo `upscale > 1` trong UI | `src/pipeline.py:76`, `app/streamlit_app.py:265-269` |
-| Auto defect | `False`; `dark=35`, `light=235`, `dilate=2`, `min_area=5`, `sensitivity=1.0`, `scratch=12` (config) / CLI `24` | `src/pipeline.py:47-60`, `scripts/cli_common.py:150-188` |
-| Conditional | `False`; ngưỡng brightness 95, contrast 35, sharpness 120, noise 6, defect_ratio 0.015 | `src/pipeline.py:41,85-140` |
-| Export | PNG/TIFF/JPEG, batch luôn 300 DPI | `src/export.py:39-70`, `src/batch.py:94` |
+| Denoise | `median`, strength 3 | `ma_nguon/quy_trinh.py:38-39`, `cau_hinh/thiet_lap.py:18-19` |
+| DIP backend | `opencv` (có thể chọn `manual`) | `ma_nguon/quy_trinh.py:40`, `kich_ban/chung_cli.py:28-33` |
+| CLAHE / gamma | 2.0 / 1.08 | `ma_nguon/quy_trinh.py:42-43`, `cau_hinh/thiet_lap.py:20-21` |
+| Sharpen | 0.2, radius 1.5, threshold 4.0 | `ma_nguon/quy_trinh.py:62-64`, `cau_hinh/thiet_lap.py:22-24` |
+| Upscale | 1 (CLI); UI mặc định 2 | `ma_nguon/quy_trinh.py:61`, `giao_dien/ung_dung.py:88-92` |
+| Face restore | `False` (CLI), **`True` (UI)** | `ma_nguon/quy_trinh.py:67`, `giao_dien/ung_dung.py:173-177` |
+| Colorize | `False` (CLI), **`True` (UI, engine `caffe`)** | `ma_nguon/quy_trinh.py:70-71`, `giao_dien/ung_dung.py:196-206` |
+| AI upscale | `False` (CLI), mặc định theo `upscale > 1` trong UI | `ma_nguon/quy_trinh.py:76`, `giao_dien/ung_dung.py:265-269` |
+| Auto defect | `False`; `dark=35`, `light=235`, `dilate=2`, `min_area=5`, `sensitivity=1.0`, `scratch=12` (config) / CLI `24` | `ma_nguon/quy_trinh.py:47-60`, `kich_ban/chung_cli.py:150-188` |
+| Conditional | `False`; ngưỡng brightness 95, contrast 35, sharpness 120, noise 6, defect_ratio 0.015 | `ma_nguon/quy_trinh.py:41,85-140` |
+| Export | PNG/TIFF/JPEG, batch luôn 300 DPI | `ma_nguon/xuat.py:39-70`, `ma_nguon/lo.py:94` |
 
-Thứ tự stage: preprocess → inpaint → face AI → color AI → color rules → upscale → finish (`src/pipeline.py:156-285`).
+Thứ tự stage: preprocess → inpaint → face AI → color AI → color rules → upscale → finish (`ma_nguon/quy_trinh.py:156-285`).
 
 ## 4. Baseline benchmark DIP (artifact có sẵn, **không chạy lại**)
 
-Nguồn: `data/output/benchmark/report.md:1-14`, khớp chính xác bảng trong `README.md:274-296`. Cấu hình suy giảm theo `README.md:260-262` và `scripts/benchmark.py:50-80`: blur Gaussian `σ=1.2`, nhiễu Gaussian `σ=12`, contrast `0.7`, brightness `-10`, seed mặc định `0`, repeat `3`, cạnh dài tối đa 512, 4 ảnh trong `data/input`.
+Nguồn: `data/output/benchmark/report.md:1-14`, khớp chính xác bảng trong `README.md:274-296`. Cấu hình suy giảm theo `README.md:260-262` và `kich_ban/danh_gia.py:50-80`: blur Gaussian `σ=1.2`, nhiễu Gaussian `σ=12`, contrast `0.7`, brightness `-10`, seed mặc định `0`, repeat `3`, cạnh dài tối đa 512, 4 ảnh trong `data/input`.
 
 | Method | PSNR (dB) | SSIM | Entropy | Sharpness | Noise | Colorfulness | BRISQUE | NIQE | Time (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -78,14 +78,14 @@ Nguồn: `data/output/benchmark/report.md:1-14`, khớp chính xác bảng trong
 Giải thích có sẵn (`README.md:291-296`): median/Gaussian tăng PSNR/SSIM; CLAHE/histeq tăng entropy/độ nét nhưng giảm PSNR/SSIM do đổi phân bố sáng; bản manual gần trùng OpenCV nhưng chậm hơn (vòng lặp NumPy so với C++).
 
 Hạn chế của baseline này:
-- Ground truth là ảnh **suy giảm tổng hợp**, không phải hư hại lưu trữ thật (`src/benchmark.py:60-78`).
+- Ground truth là ảnh **suy giảm tổng hợp**, không phải hư hại lưu trữ thật (`ma_nguon/danh_gia.py:60-78`).
 - BRISQUE/NIQE là `-` vì môi trường gốc thiếu OpenCV-contrib; Phase 0 xác nhận `cv2.quality = False`.
 - `data/output/` bị gitignore (`.gitignore:19`) → báo cáo không có trong Git; cần lưu artifact có track ở phase sau.
-- `scripts/benchmark.py:103-132` không ghi seed/repeat/thông số suy giảm vào artifact.
+- `kich_ban/danh_gia.py:103-132` không ghi seed/repeat/thông số suy giảm vào artifact.
 
 ## 5. Baseline phát hiện khuyết điểm (artifact có sẵn, **không chạy lại**)
 
-Dataset: `data/synthetic_defects/manifest.json` — 10 ảnh 128×128, seed 42–51, defect dạng scratch/dust/vùng tối, ground truth là mask tổng hợp (`scripts/generate_defect_dataset.py:12-51`). Holdout nằm ở `data/synthetic_defects_holdout/`.
+Dataset: `data/synthetic_defects/manifest.json` — 10 ảnh 128×128, seed 42–51, defect dạng scratch/dust/vùng tối, ground truth là mask tổng hợp (`kich_ban/sinh_bo_du_lieu_khuyet_diem.py:12-51`). Holdout nằm ở `data/synthetic_defects_holdout/`.
 
 Kết quả từ `docs/DEFECT_DETECTION_EXPERIMENTS.md:37-54,69-78` và `data/output/defect_experiments/summary.md`, `data/output/defect_experiments_holdout/summary.md`:
 
@@ -117,7 +117,7 @@ Hạn chế ghi rõ trong docs:
 | variants | 2 |
 | seed | 42 |
 
-Cấu trúc: `train/gt`, `train/lq`, `val/gt`, `val/lq`, `manifest.csv`, `meta.json` (`scripts/prepare_face_dataset.py:131-184`). LQ được tạo bằng blur/downscale/noise/JPEG/scratch (`:63-102`), detector Haar của OpenCV có fallback center crop (`:21-60`).
+Cấu trúc: `train/gt`, `train/lq`, `val/gt`, `val/lq`, `manifest.csv`, `meta.json` (`kich_ban/chuan_bi_bo_du_lieu_mat.py:131-184`). LQ được tạo bằng blur/downscale/noise/JPEG/scratch (`:63-102`), detector Haar của OpenCV có fallback center crop (`:21-60`).
 
 **Không được coi là dataset của nhánh research from-scratch** vì (1) nguồn là dataset công khai ngoài, chưa có kiểm chứng license trong code; (2) script phục vụ fine-tune GFPGAN/CodeFormer (`docs/FINETUNE_FACE.md:3-5`); (3) chưa có kiểm tra leakage giữa các biến thể của cùng một ảnh gốc trong manifest.
 
@@ -137,7 +137,7 @@ Tương tự, `README.md:66,598` nói GFPGAN/Real-ESRGAN/Caffe đã chạy CPU t
 | Khả năng | Trạng thái |
 | --- | --- |
 | Pipeline classical + 157 test trên CPU | Đã chạy, ổn định |
-| Benchmark DIP trên CPU | Có artifact cũ; có thể chạy lại rẻ (`scripts/benchmark.py`) |
+| Benchmark DIP trên CPU | Có artifact cũ; có thể chạy lại rẻ (`kich_ban/danh_gia.py`) |
 | Inference GFPGAN/CodeFormer/Real-ESRGAN/Caffe | Chưa chạy ở môi trường audit; thiếu torch, Caffe DNN có thể chạy nhưng chưa thử |
 | Training từ đầu | Chưa có code; GPU RTX 3050 4 GB có sẵn nhưng cần cài torch/CUDA trước |
 | BRISQUE/NIQE | Không dùng được (`cv2.quality = False`) |
@@ -153,4 +153,4 @@ python3 -c "import cv2, numpy; print(cv2.__version__, numpy.__version__); print(
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 ```
 
-Không chạy `download_models.py`, không tải dataset, không training trong Phase 0. Các lệnh benchmark/defect nếu cần chạy lại ở phase sau phải ghi seed, params, commit hash và artifact vào thư mục được track.
+Không chạy `tai_ve_cac_mo_hinh.py`, không tải dataset, không training trong Phase 0. Các lệnh benchmark/defect nếu cần chạy lại ở phase sau phải ghi seed, params, commit hash và artifact vào thư mục được track.

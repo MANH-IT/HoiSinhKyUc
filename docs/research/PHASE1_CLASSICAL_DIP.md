@@ -17,12 +17,12 @@ Không làm trong Phase 1:
 
 - Không dùng pretrained model/weight, không tải tài nguyên mạng.
 - Không cài dependency mới.
-- Không sửa `src/`, `app/`, CLI/UI, test cũ, `requirements*.txt`.
+- Không sửa `ma_nguon/`, `giao_dien/`, CLI/UI, test cũ, `requirements*.txt`.
 - Không thay baseline benchmark cũ của dự án.
 
 ## 2. Quy ước dữ liệu và API
 
-Tất cả hàm công khai nằm ở `research/dip/__init__.py`. Quy ước được ghi trực tiếp trong docstring và kiểm tra bằng test:
+Tất cả hàm công khai nằm ở `nghien_cuu/dip/__init__.py`. Quy ước được ghi trực tiếp trong docstring và kiểm tra bằng test:
 
 | Tham số | Quy ước |
 |---|---|
@@ -30,29 +30,29 @@ Tất cả hàm công khai nằm ở `research/dip/__init__.py`. Quy ước đư
 | Ảnh `float` | Giá trị `0..1`; kết quả là `float64` trừ khi ghi rõ `output_dtype` |
 | Hình dạng | Grayscale `(H, W)`; màu `(H, W, 3)`; `(H, W, 1)` được chấp nhận ở primitive |
 | Giá trị không hợp lệ | NaN/Inf bị từ chối; float ngoài `[0, 1]` bị từ chối |
-| Kênh màu | Mặc định là `RGB`; `BGR` chỉ dùng khi truyền rõ `channel_order="bgr"` hoặc gọi `bgr_to_gray` |
+| Kênh màu | Mặc định là `RGB`; `BGR` chỉ dùng khi truyền rõ `thu_tu_kenh="bgr"` hoặc gọi `bgr_sang_xam` |
 | HSV | `H` tính bằng độ `[0, 360)`, `S`/`V` trong `[0, 1]`; pixel achromatic có `H = 0` |
 | Bilateral | `sigma_range` tính theo cấp 8-bit `0..255`; chỉ nhận grayscale 2D |
 | Gamma | Forward gamma; `gamma > 1` tối hơn, `gamma < 1` sáng hơn |
 | Unsharp | `threshold` tính theo cấp 8-bit; `strength = 0` trả về bản copy |
 | Noise | `uint8` trả về sigma theo cấp `0..255`; `float` trả về sigma theo đơn vị `0..1` |
 
-Validation được tập trung trong `research/dip/_common.py` để tránh quy ước rời rạc giữa các module.
+Validation được tập trung trong `nghien_cuu/dip/_chung.py` để tránh quy ước rời rạc giữa các module.
 
 ## 3. Kiến trúc module
 
 | File | Vai trò |
 |---|---|
-| `research/dip/_common.py` | Validate ảnh, chuyển `uint8/float` ↔ levels, kiểm tra tham số |
-| `research/dip/color.py` | `rgb_to_gray`, `bgr_to_gray`, `gray_to_rgb`, `rgb_to_hsv` |
-| `research/dip/filters.py` | `gaussian_kernel`, `blur_levels`, `gaussian_filter` |
-| `research/dip/bilateral.py` | `bilateral_filter` exact với row chunking |
-| `research/dip/gamma.py` | `gamma_correct` |
-| `research/dip/sharpen.py` | `unsharp_mask` |
-| `research/dip/noise.py` | `estimate_noise_mad`, alias `estimate_noise` |
-| `scripts/benchmark_phase1.py` | Tạo `docs/research/phase1_benchmark.json` |
+| `nghien_cuu/dip/_chung.py` | Validate ảnh, chuyển `uint8/float` ↔ levels, kiểm tra tham số |
+| `nghien_cuu/dip/mau.py` | `rgb_sang_xam`, `bgr_sang_xam`, `xam_sang_rgb`, `rgb_sang_hsv` |
+| `nghien_cuu/dip/bo_loc.py` | `nhan_gauss`, `cac_muc_do_lam_mo`, `loc_gauss` |
+| `nghien_cuu/dip/song_phuong.py` | `loc_song_phuong` exact với row chunking |
+| `nghien_cuu/dip/gamma.py` | `dung_gamma` |
+| `nghien_cuu/dip/lam_net.py` | `mat_na_unsharp` |
+| `nghien_cuu/dip/nhieu.py` | `uoc_luong_mad_nhieu`, alias `uoc_luong_nhieu` |
+| `kich_ban/danh_gia_giai_doan1.py` | Tạo `docs/research/phase1_benchmark.json` |
 
-Test architectural `tests/test_research_integration.py` kiểm tra rằng `research/dip/*.py` **không** chứa `cv2` hoặc `torch`.
+Test architectural `kiem_thu/test_nghien_cuu_tich_hop.py` kiểm tra rằng `nghien_cuu/dip/*.py` **không** chứa `cv2` hoặc `torch`.
 
 ## 4. Chuyển đổi không gian màu
 
@@ -64,8 +64,8 @@ Y = 0.299 * R + 0.587 * G + 0.114 * B
 
 Điểm cần phân biệt:
 
-- `rgb_to_gray(image)` dùng đúng thứ tự R,G,B.
-- `bgr_to_gray(image)` đảo kênh trước khi áp công thức; đây là nguồn lỗi thường gặp với ảnh OpenCV.
+- `rgb_sang_xam(image)` dùng đúng thứ tự R,G,B.
+- `bgr_sang_xam(image)` đảo kênh trước khi áp công thức; đây là nguồn lỗi thường gặp với ảnh OpenCV.
 - Với `uint8`, kết quả là `np.rint(Y)` sau clip `0..255`.
 - Với `float`, đầu vào được coi là `0..1` và kết quả trả về `float64`.
 
@@ -155,25 +155,25 @@ Trong đó:
 
 - 157 test cũ vẫn pass — pipeline hiện tại không bị phá.
 - 43 test research mới pass.
-- Không mock phép toán số học ở test numerical; OpenCV chỉ xuất hiện trong `tests/test_research_reference.py`.
+- Không mock phép toán số học ở test numerical; OpenCV chỉ xuất hiện trong `kiem_thu/test_nghien_cuu_tham_chieu.py`.
 - Test invalid input kiểm tra shape, dtype, gamma/radius/sigma không hợp lệ, NaN/Inf và giá trị ngoài miền.
 
 Các file test research:
 
-- `tests/test_research_color.py`
-- `tests/test_research_bilateral.py`
-- `tests/test_research_gamma.py`
-- `tests/test_research_sharpen.py`
-- `tests/test_research_noise.py`
-- `tests/test_research_reference.py`
-- `tests/test_research_integration.py`
+- `kiem_thu/test_nghien_cuu_mau.py`
+- `kiem_thu/test_nghien_cuu_song_phuong.py`
+- `kiem_thu/test_nghien_cuu_gamma.py`
+- `kiem_thu/test_nghien_cuu_lam_net.py`
+- `kiem_thu/test_nghien_cuu_nhieu.py`
+- `kiem_thu/test_nghien_cuu_tham_chieu.py`
+- `kiem_thu/test_nghien_cuu_tich_hop.py`
 
 ## 10. Benchmark Phase 1
 
 Lệnh tái tạo:
 
 ```bash
-python3 scripts/benchmark_phase1.py --output docs/research/phase1_benchmark.json --repeat 3
+python3 kich_ban/danh_gia_giai_doan1.py --output docs/research/phase1_benchmark.json --repeat 3
 ```
 
 Môi trường: Python `3.14.6`, NumPy `2.5.4`, OpenCV `5.0.0`, 12 CPU, seed `20261125`, mỗi case lấy median của 3 lần chạy. Artifact gốc: `docs/research/phase1_benchmark.json`.
@@ -218,12 +218,12 @@ Các số trên là benchmark Phase 1 mới, **không thay thế** `docs/researc
 
 | Tiêu chí | Pipeline cũ | Research Phase 1 |
 |---|---|---|
-| Chuyển màu | `cv2.cvtColor` trong `src/dip.py`, `src/quality.py` | NumPy thuần, RGB/BGR tường minh |
+| Chuyển màu | `cv2.cvtColor` trong `ma_nguon/dip.py`, `ma_nguon/chat_luong.py` | NumPy thuần, RGB/BGR tường minh |
 | Gamma | Table `(i/255)^(1/gamma)` | Forward `(i/255)^gamma` |
-| Bilateral | `cv2.bilateralFilter` trong `src/preprocessing.py` | NumPy exact, grayscale, có chunking |
+| Bilateral | `cv2.bilateralFilter` trong `ma_nguon/tien_xu_ly.py` | NumPy exact, grayscale, có chunking |
 | Unsharp | `cv2.GaussianBlur` + `cv2.addWeighted` | NumPy Gaussian + công thức tường minh |
 | Nhiễu | MAD trên residual OpenCV | MAD với hệ số hiệu chỉnh, có đo bias |
-| Model | Có adapter pretrained ở `src/ai_models.py` | Không có model/weight |
+| Model | Có adapter pretrained ở `ma_nguon/cac_mo_hinh_ai.py` | Không có model/weight |
 | Tốc độ | OpenCV native nhanh hơn | NumPy chậm hơn, đặc biệt Gaussian/unsharp |
 
 Giới hạn cần giữ nguyên khi báo cáo:
@@ -244,4 +244,4 @@ Hướng kỹ thuật tiếp theo nếu tiếp tục:
 2. Mở rộng bilateral sang RGB bằng fusion trên luminance/chroma có kiểm soát.
 3. Xây dataset ground-truth cho PSNR/SSIM trước khi nói về "chất lượng phục chế".
 4. Nghiên cứu Lab và white point riêng trong Phase chuyển màu mở rộng.
-5. Chỉ tích hợp vào `src/` khi đã có criterion đo lường và A/B chống regression.
+5. Chỉ tích hợp vào `ma_nguon/` khi đã có criterion đo lường và A/B chống regression.

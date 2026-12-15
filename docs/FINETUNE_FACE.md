@@ -9,7 +9,7 @@
 - GPU: RTX 3050 Laptop, **4 GB VRAM**.
 - PyTorch: `2.14.1+cu130`, CUDA khả dụng.
 - Dataset đã chuẩn bị: `data/face_dataset/` (GT/LQ 512px), sinh từ
-  `scripts/prepare_face_dataset.py`.
+  `kich_ban/chuan_bi_bo_du_lieu_mat.py`.
 
 > **Cảnh báo thực tế:** 4 GB VRAM **không đủ** để train GFPGAN/CodeFormer ở cấu
 > hình gốc (512px, StyleGAN2 + arcface). Có thể thử batch 1 nhưng rất dễ OOM.
@@ -31,7 +31,7 @@ Các thư mục `lq` chỉ dùng cho validation/đánh giá, không bắt buộc
 Tạo dataset (nếu chưa có):
 
 ```bash
-python scripts/prepare_face_dataset.py \
+python kich_ban/chuan_bi_bo_du_lieu_mat.py \
   --input data/raw/public/pouya-haghi__celeba-hq-1k \
   --output data/face_dataset --size 512 --variants 2 --val-ratio 0.1 --no-detect
 ```
@@ -46,11 +46,11 @@ Sau khi clone repo gốc, dùng script để tạo config `num_gpu: 1`,
 
 ```bash
 # GFPGAN
-python scripts/make_finetune_config.py --kind gfpgan \
+python kich_ban/tao_cau_hinh_tinh_chinh.py --kind gfpgan \
   --base /path/to/GFPGAN/options/train_gfpgan_v1_simple.yml
 
 # CodeFormer
-python scripts/make_finetune_config.py --kind codeformer \
+python kich_ban/tao_cau_hinh_tinh_chinh.py --kind codeformer \
   --base /path/to/CodeFormer/options/CodeFormer_stage2.yml
 ```
 
