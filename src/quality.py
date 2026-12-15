@@ -1,6 +1,14 @@
 import cv2
 import numpy as np
 
+from src import dip
+
+
+_LAPLACIAN = np.array(
+    [[0.0, 1.0, 0.0], [1.0, -4.0, 1.0], [0.0, 1.0, 0.0]],
+    dtype=np.float64,
+)
+
 
 def _as_bgr_and_gray(image):
     image = np.asarray(image)
@@ -24,7 +32,7 @@ def colorfulness(image):
 
 def sharpness(image):
     _, gray = _as_bgr_and_gray(image)
-    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    return float(dip.convolution(gray, _LAPLACIAN).var())
 
 
 def brightness(image):
@@ -39,7 +47,9 @@ def contrast(image):
 
 def noise(image):
     _, gray = _as_bgr_and_gray(image)
-    smoothed = cv2.GaussianBlur(gray, (0, 0), sigmaX=1.0)
+    smoothed = dip.gaussian_blur_float(gray, size=7, sigma=1.0)
+    if gray.dtype == np.uint8:
+        smoothed = np.clip(np.rint(smoothed), 0, 255).astype(np.uint8)
     residual = gray.astype(np.float32) - smoothed.astype(np.float32)
     return float(np.median(np.abs(residual)) * 1.4826)
 
