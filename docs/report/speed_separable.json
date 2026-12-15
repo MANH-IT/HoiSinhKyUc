@@ -1,0 +1,27 @@
+{
+ "anh": "data/samples/chan_dung_goc.png (388x515)",
+ "do": "trung vi 5 lan, scripts/bench_speed.py",
+ "truoc_commit": "2879aac (tich chap 2D)",
+ "sau_commit": "29a7ec5 (tich chap tach duoc)",
+ "truoc": {
+  "gauss7_gray_ms": 29.1,
+  "gauss7_bgr_ms": 110.6,
+  "ibp_x2_gray_ms": 1838.5,
+  "ibp_x2_bgr_ms": 5440.6,
+  "pipeline_total_ms": 10611.6
+ },
+ "sau": {
+  "gauss7_gray_ms": 10.6,
+  "gauss7_bgr_ms": 36.0,
+  "ibp_x2_gray_ms": 660.9,
+  "ibp_x2_bgr_ms": 2001.0,
+  "pipeline_total_ms": 6583.4
+ },
+ "tang_toc": {
+  "gauss7_gray_ms": 2.75,
+  "gauss7_bgr_ms": 3.07,
+  "ibp_x2_gray_ms": 2.78,
+  "ibp_x2_bgr_ms": 2.72,
+  "pipeline_total_ms": 1.61
+ }
+}
