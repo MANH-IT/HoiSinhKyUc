@@ -52,8 +52,13 @@ def _channels(image, func):
     return np.stack([func(image[:, :, c]) for c in range(image.shape[2])], axis=2)
 
 
-def restore_manual(image, config=None, inpaint_mask=None):
-    """Chay pipeline va tra ve (anh_ket_qua, dict cac buoc trung gian, dict thoi gian ms)."""
+def restore_manual(image, config=None, inpaint_mask=None, scribbles=None):
+    """Chay pipeline va tra ve (anh_ket_qua, dict cac buoc trung gian, dict thoi gian ms).
+
+    scribbles: tuy chon (scribble_bgr, scribble_mask) cung kich thuoc anh, vd. net
+    ve tay tren giao dien (colorize_manual.scribbles_from_rgba); neu co thi dung
+    thay cho config.strokes.
+    """
     config = config or ManualConfig()
     stages, timing = {}, {}
 
@@ -88,9 +93,16 @@ def restore_manual(image, config=None, inpaint_mask=None):
     current = _step("enhance", lambda: gamma_correction(
         dip.clahe(current, clip_limit=config.clahe_clip, tile_grid=config.clahe_grid), config.gamma))
 
-    if config.strokes:
+    if scribbles is not None and not np.any(scribbles[1]):
+        scribbles = None
+    if scribbles is not None or config.strokes:
         def _color():
-            canvas, smask = render_strokes(current.shape, config.strokes)
+            if scribbles is not None:
+                canvas, smask = scribbles
+                if smask.shape != current.shape[:2]:
+                    raise ValueError("scribbles phai cung kich thuoc anh dau vao")
+            else:
+                canvas, smask = render_strokes(current.shape, config.strokes)
             stages["scribbles"] = canvas
             stages["scribble_mask"] = smask
             return levin_colorize(current, canvas, smask)

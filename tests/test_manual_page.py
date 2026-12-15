@@ -40,3 +40,36 @@ def test_manual_page_shows_skipped_inpaint_tile_with_continuous_numbering():
     assert "4. Vá vùng hỏng (bỏ qua)" in captions
     numbers = [c.split(".")[0].rstrip("ab") for c in captions if c[:1].isdigit()]
     assert sorted(set(int(n) for n in numbers)) == list(range(1, 8))
+
+
+def test_manual_page_has_drawing_controls_and_uses_applied_drawing():
+    import numpy as np
+    from src.colorize_manual import scribbles_from_rgba
+
+    at = AppTest.from_file(str(PAGE), default_timeout=180).run()
+    next(cb for cb in at.checkbox if cb.label == "Phóng to x2 IBP").uncheck()
+    next(b for b in at.button if b.label == "Dùng ảnh mẫu + nét mẫu").click().run()
+    assert not at.exception
+    labels = {b.label for b in at.button}
+    assert {"Da", "Tóc", "Áo", "Nền", "Tô màu với nét đã vẽ", "Xóa nét"} <= labels
+    assert at.color_picker[0].value.upper() == "#C8A28A"
+    next(b for b in at.button if b.label == "Tóc").click().run()
+    assert at.color_picker[0].value.upper() == "#2D2420"
+
+    # Gia lap nguoi dung da ve va bam "To mau voi net da ve" cho anh mau 388x515.
+    import hashlib
+    from pathlib import Path
+    sample = Path(__file__).resolve().parents[1] / "data" / "samples" / "chan_dung_goc.png"
+    rgba = np.zeros((515, 388, 4), np.uint8)
+    rgba[200:210, 150:250] = [200, 162, 138, 255]
+    drawn = scribbles_from_rgba(rgba, (515, 388))
+    at.session_state["manual_drawn"] = {
+        "image_key": hashlib.sha1(sample.read_bytes()).hexdigest()[:12], "scribbles": drawn}
+    at.run()
+    assert not at.exception
+    assert any("nét vẽ tay (1000 pixel" in i.value for i in at.info)
+
+    next(b for b in at.button if b.label == "Xóa nét").click().run()
+    assert not at.exception
+    assert "manual_drawn" not in at.session_state
+    assert not any("nét vẽ tay" in i.value for i in at.info)

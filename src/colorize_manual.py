@@ -147,6 +147,28 @@ def render_strokes(shape, strokes):
     return canvas, mask
 
 
+def scribbles_from_rgba(rgba, shape, alpha_threshold=128):
+    """Chuyen anh net ve RGBA (vd. tu canvas ve tay tren giao dien) thanh cap
+    (scribble_bgr, scribble_mask) dung dinh dang levin_colorize nhan.
+
+    Anh RGBA co the khac kich thuoc anh goc (canvas hien thi thu nho): duoc
+    dua ve `shape` bang lay mau lan can gan nhat (giu nguyen mau net, khong
+    tron mau o bien). Pixel co alpha >= alpha_threshold la pixel co net.
+    """
+    rgba = np.asarray(rgba)
+    if rgba.ndim != 3 or rgba.shape[2] != 4:
+        raise ValueError("Anh net ve phai co dang (H, W, 4) RGBA")
+    h, w = int(shape[0]), int(shape[1])
+    src_h, src_w = rgba.shape[:2]
+    rows = np.minimum(((np.arange(h) + 0.5) * src_h / h).astype(int), src_h - 1)
+    cols = np.minimum(((np.arange(w) + 0.5) * src_w / w).astype(int), src_w - 1)
+    resized = rgba[rows[:, None], cols[None, :]]
+    mask = resized[:, :, 3].astype(np.int32) >= int(alpha_threshold)
+    canvas = np.zeros((h, w, 3), dtype=np.uint8)
+    canvas[mask] = resized[:, :, 2::-1][mask].astype(np.uint8)  # RGB -> BGR
+    return canvas, mask
+
+
 def load_strokes(path, scale=1.0):
     with open(path, "r", encoding="utf-8") as handle:
         data = json.load(handle)
