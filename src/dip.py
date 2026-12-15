@@ -137,6 +137,53 @@ def _filter_float(image, kernel, padding="reflect", flip=False):
     return out
 
 
+def _validate_kernel_1d(kernel, name):
+    weights = np.asarray(kernel, dtype=np.float64).ravel()
+    if weights.size == 0:
+        raise ValueError(f"Kernel {name} khong duoc rong")
+    return weights
+
+
+def convolve_separable(image, kx, ky, padding="reflect"):
+    """Tich chap tach duoc: ket qua bang convolution(image, np.outer(ky, kx)).
+
+    Nhan 2D K = ky kx^T (vd. Gauss, box, Sobel) cho phep thay 1 luot 2D
+    (kh * kw phep nhan/pixel) bang 2 luot 1D (kh + kw phep nhan/pixel):
+    luot 1 tich chap theo hang voi kx, luot 2 tich chap theo cot voi ky.
+    Dem bien giong _filter_float (dem ca hai truc truoc, cung kieu `padding`),
+    ho tro anh xam (H, W) va anh nhieu kenh (H, W, C); tra ve float64.
+    """
+    wx = _validate_kernel_1d(kx, "kx")[::-1]
+    wy = _validate_kernel_1d(ky, "ky")[::-1]
+    kh, kw = wy.size, wx.size
+    top, left = kh // 2, kw // 2
+    bottom, right = kh - 1 - top, kw - 1 - left
+
+    array = _as_float(_validate_image(image))
+    single = array.ndim == 2
+    if single:
+        array = array[:, :, None]
+
+    pad = ((top, bottom), (left, right), (0, 0))
+    padded = np.pad(array, pad, mode=_normalize_padding(padding))
+
+    height, width = array.shape[:2]
+    # Luot 1: theo hang (truc x) tren toan bo chieu cao da dem.
+    rows = np.zeros((padded.shape[0], width, padded.shape[2]))
+    for dx in range(kw):
+        if wx[dx] != 0.0:
+            rows += padded[:, dx:dx + width, :] * wx[dx]
+    # Luot 2: theo cot (truc y).
+    out = np.zeros_like(array)
+    for dy in range(kh):
+        if wy[dy] != 0.0:
+            out += rows[dy:dy + height, :, :] * wy[dy]
+
+    if single:
+        out = out[:, :, 0]
+    return out
+
+
 def convolution(image, kernel, padding="reflect"):
     """Tich chap 2D thuc su (lat kernel), tra ve float64."""
     return _filter_float(image, kernel, padding=padding, flip=True)
@@ -162,9 +209,8 @@ def box_kernel(size):
     return np.full((size, size), 1.0 / (size * size), dtype=np.float64)
 
 
-def gaussian_kernel(kernel_size=5, sigma=1.0, *, size=None):
-    if size is not None:
-        kernel_size = size
+def gaussian_kernel_1d(kernel_size=5, sigma=1.0):
+    """Vector Gauss 1D chuan hoa (tong = 1); nhan 2D = np.outer(g, g)."""
     kernel_size = _check_odd(kernel_size)
     sigma = float(sigma)
     if sigma <= 0:
@@ -173,13 +219,21 @@ def gaussian_kernel(kernel_size=5, sigma=1.0, *, size=None):
     axis = np.arange(kernel_size, dtype=np.float64) - (kernel_size - 1) / 2.0
     gauss = np.exp(-(axis ** 2) / (2.0 * sigma ** 2))
     gauss /= gauss.sum()
+    return gauss
+
+
+def gaussian_kernel(kernel_size=5, sigma=1.0, *, size=None):
+    if size is not None:
+        kernel_size = size
+    gauss = gaussian_kernel_1d(kernel_size, sigma)
     return np.outer(gauss, gauss)
 
 
 def gaussian_filter(image, kernel_size=5, sigma=1.0, padding="reflect", *, size=None):
     if size is not None:
         kernel_size = size
-    values = convolution(image, gaussian_kernel(kernel_size, sigma), padding=padding)
+    gauss = gaussian_kernel_1d(kernel_size, sigma)
+    values = convolve_separable(image, gauss, gauss, padding=padding)
     return _convert_output(values, image, clip=True)
 
 
@@ -192,13 +246,16 @@ def gaussian_blur(image, size=5, sigma=1.0, *, kernel_size=None):
 def gaussian_blur_float(image, size=5, sigma=1.0, padding="reflect", *, kernel_size=None):
     if kernel_size is not None:
         size = kernel_size
-    return convolution(image, gaussian_kernel(size, sigma), padding=padding)
+    gauss = gaussian_kernel_1d(size, sigma)
+    return convolve_separable(image, gauss, gauss, padding=padding)
 
 
 def box_blur(image, size=3, *, kernel_size=None):
     if kernel_size is not None:
         size = kernel_size
-    return filter2d(image, box_kernel(size))
+    size = _check_odd(size)
+    ones = np.full(size, 1.0 / size)
+    return _clip_uint8(convolve_separable(image, ones, ones))
 
 
 def median_filter(image, kernel_size=3, padding="edge", *, size=None):
@@ -366,13 +423,17 @@ _SOBEL_X = np.array(
     dtype=np.float64,
 )
 _SOBEL_Y = _SOBEL_X.T.copy()
+# Sobel tach duoc: _SOBEL_X = outer([1, 2, 1], [-1, 0, 1]).
+_SOBEL_SMOOTH = np.array([1.0, 2.0, 1.0])
+_SOBEL_DIFF = np.array([-1.0, 0.0, 1.0])
 
 
 def sobel_gradients(image, padding="reflect"):
     """Tra ve (gx, gy) float64, giong cv2.Sobel voi ksize=3 (CV_64F)."""
     gray = _as_float(_as_gray(image))
-    gx = _filter_float(gray, _SOBEL_X, padding=padding, flip=False)
-    gy = _filter_float(gray, _SOBEL_Y, padding=padding, flip=False)
+    # Tuong quan voi K = tich chap voi K lat -> dao nguoc vector 1D.
+    gx = convolve_separable(gray, _SOBEL_DIFF[::-1], _SOBEL_SMOOTH[::-1], padding=padding)
+    gy = convolve_separable(gray, _SOBEL_SMOOTH[::-1], _SOBEL_DIFF[::-1], padding=padding)
     return gx, gy
 
 
