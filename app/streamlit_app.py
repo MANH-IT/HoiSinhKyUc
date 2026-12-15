@@ -39,14 +39,14 @@ st.caption(
 with st.sidebar:
     no_ai = st.checkbox(
         "Chế độ demo không dùng AI",
-        value=False,
+        value=True,
         help="Tắt GFPGAN/CodeFormer/Caffe/DeOldify/Real-ESRGAN và dùng backend tự cài đặt.",
     )
     st.header("Xử lý cơ bản")
     denoise_method = st.selectbox(
         "Khử nhiễu",
         options=["median", "bilateral", "nlm", "none"],
-        index=0,
+        index=1,
         format_func=lambda value: {
             "median": "Median (nhanh)",
             "bilateral": "Bilateral (giữ chi tiết)",
@@ -63,7 +63,7 @@ with st.sidebar:
     dip_backend = st.selectbox(
         "Backend xử lý",
         ["opencv", "manual"],
-        index=0,
+        index=1,
         format_func=lambda value: {
             "opencv": "OpenCV (mặc định)",
             "manual": "Tự cài đặt (NumPy)",
@@ -139,7 +139,7 @@ with st.sidebar:
         inpaint_method = st.selectbox(
             "Phương pháp inpaint",
             ["telea", "ns", "fmm_manual", "exemplar", "diffusion"],
-            index=0,
+            index=2,
             format_func=lambda value: {
                 "telea": "Telea (OpenCV)",
                 "ns": "Navier-Stokes (OpenCV)",
@@ -206,7 +206,7 @@ with st.sidebar:
         step=0.05,
         disabled=not face_restore,
     )
-    colorize = st.checkbox("Tô màu bằng AI", value=True, disabled=no_ai)
+    colorize = st.checkbox("Tô màu bằng AI", value=False, disabled=no_ai)
     colorize_engine = st.selectbox(
         "Bộ tô màu",
         options=["caffe", "deoldify"],
