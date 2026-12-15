@@ -35,7 +35,7 @@ SKIPPED_LABELS = {
     "colorize": "6. Tô màu (bỏ qua: không có nét gợi ý)",
 }
 
-st.set_page_config(page_title="Phuc che 7 buoc (khong AI)", page_icon=None, layout="wide")
+st.set_page_config(page_title="Phục chế 7 bước (không AI)", page_icon=None, layout="wide")
 st.title("Phục chế 7 bước (không AI)")
 st.caption(
     "Mọi bước dùng thuật toán tự cài đặt: FFT notch, lọc song phương, FMM Telea, "

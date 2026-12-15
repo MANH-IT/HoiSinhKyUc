@@ -4,7 +4,7 @@ import pytest
 
 AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
 
-PAGE = Path(__file__).resolve().parents[1] / "app" / "pages" / "1_Phuc_che_7_buoc.py"
+PAGE = Path(__file__).resolve().parents[1] / "app" / "pages" / "1_Phục_chế_7_bước.py"
 
 
 def test_manual_page_waits_for_input():

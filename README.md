@@ -174,7 +174,7 @@ DuAn_HoiSinhKyUc/
 ├── .gitignore
 ├── app/
 │   ├── streamlit_app.py          # upload / slider trước-sau / tải về
-│   └── pages/1_Phuc_che_7_buoc.py # trang pipeline 7 bước không AI
+│   └── pages/1_Phục_chế_7_bước.py # trang pipeline 7 bước không AI
 ├── config/
 │   ├── settings.py               # đường dẫn model, tham số mặc định
 │   └── color_rules.example.json  # mẫu quy tắc màu theo vùng
@@ -341,7 +341,7 @@ vẽ lại nét theo toạ độ pixel của ảnh đó.
 ### Chạy trên Streamlit
 
 `streamlit run app/streamlit_app.py`, rồi chọn trang **Phục chế 7 bước (không AI)**
-ở thanh bên trái (file `app/pages/1_Phuc_che_7_buoc.py`). Trên trang này có thể
+ở thanh bên trái (file `app/pages/1_Phục_chế_7_bước.py`). Trên trang này có thể
 tải ảnh và file nét JSON, hoặc bấm **Dùng ảnh mẫu + nét mẫu**; bật/tắt khử lưới
 FFT, tự vá vết hỏng, phóng to x2 IBP; xem lưới ảnh từng bước, bảng thời gian,
 số đỉnh phổ FFT và tải PNG kết quả.
