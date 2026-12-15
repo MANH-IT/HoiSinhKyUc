@@ -24,6 +24,7 @@ Phục chế, tô màu và tái tạo chân dung liệt sĩ / chiến sĩ đã m
 - [Cấu trúc dự án](#cấu-trúc-dự-án)
 - [Thuật toán DIP tự cài](#thuật-toán-dip-tự-cài)
 - [Inpainting tự cài](#inpainting-tự-cài)
+- [Thuật toán tự cài đặt](#thuật-toán-tự-cài-đặt)
 - [Đánh giá khoa học](#đánh-giá-khoa-học)
 - [Chạy nhanh trên Windows](#chạy-nhanh-trên-windows)
 - [Cài đặt cơ bản](#cài-đặt-cơ-bản)
@@ -67,7 +68,9 @@ Pipeline đã chạy end-to-end trên CPU với đầy đủ các bước chính
 - Phát hiện khuyết điểm thích nghi + canvas chỉnh mask trong Streamlit.
 - Pipeline có điều kiện (`--conditional`) + xem kết quả trung gian trong Streamlit/`--save-stages`.
 - GFPGAN, Real-ESRGAN và Caffe Colorization đã chạy thử thành công trên CPU.
-- Bộ test hiện có **327/327 test pass** (20 subtests).
+- Pipeline 7 bước không AI (`src/pipeline_manual.py`): CLI `scripts/run_manual.py`
+  và trang Streamlit **Phục chế 7 bước (không AI)**.
+- Bộ test hiện có **347/347 test pass** (20 subtests).
 - Model AI được tải cục bộ vào `models/` (không commit vì dung lượng lớn).
   Xem phần [Cài đặt AI](#cài-đặt-ai-tùy-chọn).
 
@@ -170,7 +173,8 @@ DuAn_HoiSinhKyUc/
 ├── setup_ai.bat                  # tạo venv Python 3.11 + cài AI
 ├── .gitignore
 ├── app/
-│   └── streamlit_app.py          # upload / slider trước-sau / tải về
+│   ├── streamlit_app.py          # upload / slider trước-sau / tải về
+│   └── pages/1_Phuc_che_7_buoc.py # trang pipeline 7 bước không AI
 ├── config/
 │   ├── settings.py               # đường dẫn model, tham số mặc định
 │   └── color_rules.example.json  # mẫu quy tắc màu theo vùng
@@ -183,6 +187,7 @@ DuAn_HoiSinhKyUc/
 │   └── colorization/             # model Caffe tô màu (không commit)
 ├── scripts/
 │   ├── run_pipeline.py           # CLI xử lý một ảnh
+│   ├── run_manual.py             # CLI pipeline 7 bước không AI
 │   ├── batch_pipeline.py         # CLI xử lý hàng loạt + xuất bản in
 │   ├── cli_common.py             # tham số CLI dùng chung
 │   ├── audit_metadata.py         # xem/cập nhật metadata & kiểm duyệt
@@ -297,6 +302,49 @@ Mask SSIM tính trên hình chữ nhật bao quanh vết xước vì SSIM cần 
 
 `fmm_manual` gần OpenCV Telea về chất lượng nhưng chậm hơn do chạy Python;
 `exemplar` và `diffusion` là các mốc đối chiếu, chưa tối ưu tốc độ CPU.
+
+## Thuật toán tự cài đặt
+
+Pipeline phục chế 7 bước **không dùng AI** ghép từ 6 module tự cài đặt bằng
+NumPy (không gọi hàm xử lý ảnh của OpenCV):
+
+| Module | Nội dung | Tham chiếu |
+| --- | --- | --- |
+| `src/filters_manual.py` | Chuyển xám BT.601, lọc song phương, unsharp mask có ngưỡng, gamma | Tomasi & Manduchi, ICCV 1998 |
+| `src/defects_manual.py` | Phát hiện vết xước/bụi: black-hat/top-hat, ngưỡng thích nghi, gán nhãn liên thông, lọc theo độ thuôn dài | — |
+| `src/frequency.py` | Khử lưới in tuần hoàn: tự phát hiện đỉnh phổ Fourier + lọc notch | Gonzalez & Woods, ch. 4 |
+| `src/colorize_manual.py` | Tô màu có hướng dẫn từ nét gợi ý (giữ nguyên độ sáng Y) | Levin, Lischinski & Weiss, SIGGRAPH 2004 |
+| `src/superres_manual.py` | Nội suy bicubic Keys, siêu phân giải lặp chiếu ngược (IBP) | Keys 1981; Irani & Peleg 1991 |
+| `src/pipeline_manual.py` | Ghép 7 bước: xám → FFT notch → song phương → (vá FMM) → CLAHE + gamma → tô màu → IBP + làm nét | — |
+
+### Chạy bằng CLI
+
+```bash
+python scripts/run_manual.py --input data/samples/chan_dung_goc.png \
+    --output data/output/ket_qua.png --strokes config/strokes_example.json \
+    --save-stages data/output/stages
+```
+
+| Tham số | Ý nghĩa |
+| --- | --- |
+| `--input`, `--output` | Ảnh gốc và ảnh kết quả |
+| `--strokes` | File JSON nét màu gợi ý (tùy chọn; không có thì kết quả là ảnh xám) |
+| `--no-fft` | Tắt bước khử lưới in FFT |
+| `--auto-inpaint` | Tự phát hiện và vá vết hỏng (mặc định tắt vì mask tự động có thể báo nhầm) |
+| `--upscale 1\|2` | Hệ số phóng to IBP (mặc định 2) |
+| `--save-stages DIR` | Lưu ảnh từng bước (`01_gray.png`, `02_fft.png`, ...) |
+
+Script in bảng thời gian từng bước và số đỉnh phổ FFT đã triệt tiêu. Toạ độ
+trong `config/strokes_example.json` ứng với ảnh mẫu 388×515; với ảnh khác cần
+vẽ lại nét theo toạ độ pixel của ảnh đó.
+
+### Chạy trên Streamlit
+
+`streamlit run app/streamlit_app.py`, rồi chọn trang **Phục chế 7 bước (không AI)**
+ở thanh bên trái (file `app/pages/1_Phuc_che_7_buoc.py`). Trên trang này có thể
+tải ảnh và file nét JSON, hoặc bấm **Dùng ảnh mẫu + nét mẫu**; bật/tắt khử lưới
+FFT, tự vá vết hỏng, phóng to x2 IBP; xem lưới ảnh từng bước, bảng thời gian,
+số đỉnh phổ FFT và tải PNG kết quả.
 
 ## Đánh giá khoa học
 
@@ -627,6 +675,7 @@ Giao diện cho phép:
 - Mặc định màu đã tăng sáng/tươi: `gamma 1.08`, `color-strength 0.95`, `color-saturation 1.15`.
 - Kéo thanh trượt để so sánh trực tiếp ảnh gốc / ảnh phục chế.
 - Xem cạnh nhau và tải kết quả PNG.
+- Trang riêng **Phục chế 7 bước (không AI)**: xem [Thuật toán tự cài đặt](#thuật-toán-tự-cài-đặt).
 
 Nếu chưa cài AI, bỏ chọn các mục trong nhóm **AI nâng cao** để dùng pipeline CPU.
 Khi bật AI nhưng thiếu model/thư viện, giao diện sẽ báo lỗi và hướng dẫn cài đặt.
@@ -762,11 +811,12 @@ Lưu ý:
 python -m unittest discover -s tests -v
 ```
 
-Kết quả hiện tại: **327/327 test pass** (20 subtests). Bộ test kiểm tra tiền xử
+Kết quả hiện tại: **347/347 test pass** (20 subtests). Bộ test kiểm tra tiền xử
 lý, inpainting (kể cả FMM/Exemplar/Diffusion và IoU detection manual vs OpenCV),
 pipeline CPU, chế độ `--no-ai`, hậu kỳ, đo chất lượng, quy tắc màu, xuất bản in,
 xử lý hàng loạt, metadata/kiểm duyệt, preview HTML, thuật toán DIP tự cài,
-PSNR/SSIM/entropy, benchmark và việc thiếu model AI.
+PSNR/SSIM/entropy, benchmark, việc thiếu model AI, CLI `run_manual.py` và
+trang Streamlit pipeline 7 bước.
 Nếu chưa cài OpenCV, một số test sẽ được bỏ qua thay vì báo lỗi.
 
 Kiểm tra nhanh môi trường AI:
