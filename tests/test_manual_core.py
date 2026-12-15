@@ -127,3 +127,9 @@ def test_fmm_on_synthetic_defect_dataset_matches_opencv():
         ours.append(psnr(clean[sel], fmm_inpaint(damaged, mask, 3)[sel]))
         ref.append(psnr(clean[sel], cv2.inpaint(damaged, mask, 3, cv2.INPAINT_TELEA)[sel]))
     assert np.mean(ours) >= np.mean(ref) - 0.5
+
+
+def test_detect_defects_default_threshold_k5():
+    import inspect
+    assert inspect.signature(detect_defects_manual).parameters["k_sigma"].default == 5.0
+    assert ManualConfig().defect_k_sigma == 5.0

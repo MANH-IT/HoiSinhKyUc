@@ -33,7 +33,7 @@ class ManualConfig:
     bilateral_sigma_color: float = 30.0
     auto_inpaint: bool = True
     defect_kernel: int = 7
-    defect_k_sigma: float = 4.0
+    defect_k_sigma: float = 5.0
     inpaint_radius: int = 3
     clahe_clip: float = 1.5
     clahe_grid: tuple = (8, 8)

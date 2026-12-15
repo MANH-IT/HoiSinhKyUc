@@ -75,13 +75,14 @@ def _shape_features(labels, count):
     return elong, extent
 
 
-def detect_defects_manual(image, kernel_size=7, k_sigma=4.0, min_area=6,
+def detect_defects_manual(image, kernel_size=7, k_sigma=5.0, min_area=6,
                           min_elongation=3.0, max_extent=0.3, max_blob_area=60, dilate=1):
     """Tao mask khuyet diem (255 = can va).
 
     1. Black-hat  B = close(I) - I   lam noi vet toi mong (vet xuoc, nep gay).
        Top-hat    T = I - open(I)    lam noi vet sang (bui, tróc nhu tuong).
-    2. Nguong thich nghi: R > mean(R) + k * std(R) (thong ke robust qua MAD).
+    2. Nguong thich nghi robust: R > median(R) + k * MAD(R), MAD chuan hoa
+       x1.4826 va kep duoi o 2.0; mac dinh k = 5 (k = 4 bao nham nhieu tren anh that).
     3. Loc thanh phan lien thong: giu vet dai, manh (do thuon dai >= min_elongation)
        (do thuon dai >= min_elongation hoac do dac extent <= max_extent)
        hoac dom nho (dien tich <= max_blob_area); bo cac vung lon tu nhien
