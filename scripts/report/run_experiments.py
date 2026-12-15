@@ -17,6 +17,19 @@ import matplotlib.pyplot as plt
 from skimage import data
 
 REPO = Path(__file__).resolve().parents[2]
+
+
+def _git(*args):
+    try:
+        return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return ""
+
+
+# Ghi nhan trang thai git TRUOC khi script ghi lai hinh/results.json: savefig
+# luon ghi lai file PNG nen kiem tra o cuoi script se luon thay "dirty".
+GIT_COMMIT = _git("rev-parse", "--short", "HEAD")
+GIT_DIRTY = bool(_git("status", "--porcelain", "--untracked-files=no"))
 sys.path.insert(0, str(REPO))
 from src import dip
 from src.metrics import psnr, ssim
@@ -304,12 +317,7 @@ for line in (TMP / "bench_out" / "inpaint.md").read_text(encoding="utf-8").split
 R["e9_inpaint_benchmark"] = table
 
 # ------------------------------------------------------------------ thong tin tai lap
-def _git(*args):
-    try:
-        return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True).stdout.strip()
-    except OSError:
-        return ""
-meta = {"commit": _git("rev-parse", "--short", "HEAD"), "dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
+meta = {"commit": GIT_COMMIT, "dirty": GIT_DIRTY,
         "python": platform.python_version(), "numpy": np.__version__, "opencv": cv2.__version__,
         "os": platform.platform(), "cpu": platform.processor() or platform.machine(), "cpu_count": os.cpu_count(),
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S")}
